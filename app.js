@@ -1625,6 +1625,51 @@
     return (typeof STORY_EMOJI !== 'undefined' && STORY_EMOJI) || [];
   }
 
+  var emojiFitCache = null;
+
+  function emojiFits(glyph) {
+    if (!emojiFitCache) emojiFitCache = {};
+    if (emojiFitCache[glyph] != null) return emojiFitCache[glyph];
+    if (!emojiFits._check) emojiFits._check = createEmojiFitCheck();
+    var ok = emojiFits._check(glyph);
+    emojiFitCache[glyph] = ok;
+    return ok;
+  }
+
+  function createEmojiFitCheck() {
+    var span = document.createElement('span');
+    span.setAttribute('aria-hidden', 'true');
+    span.style.cssText = 'position:absolute;left:-9999px;top:0;white-space:nowrap;font-size:32px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;';
+    document.body.appendChild(span);
+    span.textContent = '😀';
+    var base = span.getBoundingClientRect().width || 32;
+    var canvas = document.createElement('canvas');
+    canvas.width = 48;
+    canvas.height = 48;
+    var ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.font = '40px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    function snap(text) {
+      ctx.clearRect(0, 0, 48, 48);
+      ctx.fillText(text, 24, 26);
+      return ctx.getImageData(0, 0, 48, 48).data;
+    }
+    var missing = new Uint8ClampedArray(snap(String.fromCodePoint(0x1FFFE)));
+    return function (glyph) {
+      span.textContent = glyph;
+      var width = span.getBoundingClientRect().width;
+      if (!(width > 0 && width <= base * 1.25)) return false;
+      var data = snap(glyph);
+      for (var i = 0; i < data.length; i += 4) {
+        if (data[i] !== missing[i] || data[i + 1] !== missing[i + 1] || data[i + 2] !== missing[i + 2] || data[i + 3] !== missing[i + 3]) {
+          return true;
+        }
+      }
+      return false;
+    };
+  }
+
   function emojiLabel(item) {
     var words = String(item.k || '').split(' ').filter(Boolean);
     var label = [];
@@ -1663,9 +1708,15 @@
       els.emojiTones.innerHTML = '';
       return;
     }
+    var tones = [family.e].concat(family.s).filter(emojiFits);
+    if (tones.length < 2) {
+      els.emojiTones.hidden = true;
+      els.emojiTones.innerHTML = '';
+      return;
+    }
     els.emojiTones.hidden = false;
     els.emojiTones.innerHTML = '';
-    [family.e].concat(family.s).forEach(function (glyph) {
+    tones.forEach(function (glyph) {
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'emoji-tone';
@@ -1706,6 +1757,7 @@
         }
       }
     }
+    picks = picks.filter(function (item) { return emojiFits(item.e); });
     els.emojiGrid.innerHTML = '';
     if (!picks.length) {
       els.emojiGrid.innerHTML = '<p class="emoji-empty">Nothing matches.</p>';
