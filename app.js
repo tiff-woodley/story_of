@@ -117,8 +117,8 @@
   function loadFonts() {
     if (!fontsReady) {
       fontsReady = Promise.all([
-        document.fonts.load('600 48px Fraunces'),
-        document.fonts.load('500 16px Outfit')
+        document.fonts.load('600 48px "Crimson Text"'),
+        document.fonts.load('400 16px "Crimson Text"')
       ]).then(function () {
         return document.fonts.ready;
       }).catch(function () {});
@@ -311,7 +311,7 @@
   }
 
   function wrapLines(ctx, text, maxWidth, fontSize) {
-    ctx.font = '600 ' + fontSize + 'px Fraunces, Georgia, serif';
+    ctx.font = '600 ' + fontSize + 'px "Crimson Text", Georgia, serif';
     var words = text.trim().split(/\s+/);
     var lines = [];
     var current = '';
@@ -349,7 +349,7 @@
       size = Math.round(size * 0.9);
       lines = wrapLines(ctx, text, maxWidth, size);
     }
-    ctx.font = '600 ' + size + 'px Fraunces, Georgia, serif';
+    ctx.font = '600 ' + size + 'px "Crimson Text", Georgia, serif';
     if (lines.length > 2) lines = lines.slice(0, 2);
     return {
       lines: lines.map(function (line) { return ellipsisToWidth(ctx, line, maxWidth); }),
@@ -386,7 +386,7 @@
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#5c564c';
     for (var attempt = 0; attempt < 10; attempt++) {
-      ctx.font = '500 ' + size + 'px Outfit, sans-serif';
+      ctx.font = '400 ' + size + 'px "Crimson Text", Georgia, serif';
       if (measureTracked(ctx, upper, tracking) <= maxWidth) {
         fillTracked(ctx, upper, centerX, y, tracking);
         return;
@@ -415,11 +415,11 @@
     ctx.fillStyle = '#000000';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '600 ' + fontSize + 'px Fraunces, Georgia, serif';
+    ctx.font = '600 ' + fontSize + 'px "Crimson Text", Georgia, serif';
     var line = ellipsisToWidth(ctx, model.caption, box.size);
     if (box.captionH > fontSize * 2.3) {
       ctx.fillText(line, centerX, box.captionY + box.captionH * 0.36);
-      ctx.font = '500 ' + Math.max(7, Math.round(fontSize * 0.52)) + 'px Outfit, sans-serif';
+      ctx.font = '400 ' + Math.max(7, Math.round(fontSize * 0.55)) + 'px "Crimson Text", Georgia, serif';
       ctx.fillText(ellipsisToWidth(ctx, model.hostLabel.toUpperCase(), box.size), centerX, box.captionY + box.captionH * 0.72);
       return;
     }
