@@ -138,7 +138,7 @@
           resolve(img);
         };
         img.onerror = function () { resolve(null); };
-        img.src = 'brand/mark.png';
+        img.src = 'brand/logo-qr.png';
       });
     }
     return markReady;
@@ -300,7 +300,7 @@
     var order = ['H', 'Q', 'M', 'L'];
     var best = null;
     order.forEach(function (ec) {
-      if (best && best.scale >= 8) return;
+      if (best && best.scale >= 4) return;
       try {
         var metrics = moduleMetrics(href, ec, qrPx);
         best = { ec: ec, scale: metrics.scale, count: metrics.count };
@@ -341,35 +341,31 @@
     fillRoundRect(ctx, x + scale * 2, y + scale * 2, 3 * scale, 3 * scale, radius * 0.45);
   }
 
-  function logoPad(count, scale, ec) {
-    if (ec !== 'H' && ec !== 'Q') return 0;
-    var share = ec === 'H' ? 0.26 : 0.18;
-    var pad = Math.round(count * scale * share);
-    if (pad < 44) return 0;
-    return pad;
+  function logoPlate(count, scale, ec) {
+    var widthShare = { H: 0.5, Q: 0.42, M: 0.34, L: 0.26 }[ec] || 0.26;
+    var aspect = (markImage && markImage.naturalWidth) ? markImage.naturalWidth / markImage.naturalHeight : 1.5;
+    var plateW = Math.round(count * scale * widthShare);
+    var plateH = Math.round(plateW / aspect);
+    if (plateW < 78 || plateH < 52) return null;
+    return { w: plateW, h: plateH };
   }
 
-  function underLogo(col, row, count, scale, pad) {
-    if (!pad) return false;
-    var half = pad / 2 + scale * 0.35;
+  function underLogo(col, row, count, scale, plate) {
+    if (!plate) return false;
     var mid = count * scale / 2;
     var cx = (col + 0.5) * scale;
     var cy = (row + 0.5) * scale;
-    return Math.abs(cx - mid) < half && Math.abs(cy - mid) < half;
+    return Math.abs(cx - mid) < plate.w / 2 + scale * 0.3 && Math.abs(cy - mid) < plate.h / 2 + scale * 0.3;
   }
 
-  function drawLogo(ctx, cx, cy, pad) {
+  function drawLogo(ctx, cx, cy, plate) {
     ctx.fillStyle = '#ffffff';
-    fillRoundRect(ctx, cx - pad / 2, cy - pad / 2, pad, pad, Math.max(4, pad * 0.14));
+    fillRoundRect(ctx, cx - plate.w / 2, cy - plate.h / 2, plate.w, plate.h, Math.max(4, plate.h * 0.08));
     if (!markImage || !markImage.naturalWidth) return;
-    var inner = pad * 0.74;
-    var aspect = markImage.naturalWidth / markImage.naturalHeight;
-    var w = inner;
-    var h = inner / aspect;
-    if (h > inner * 0.72) {
-      h = inner * 0.72;
-      w = h * aspect;
-    }
+    var w = plate.w * 0.92;
+    var h = plate.h * 0.92;
+    ctx.imageSmoothingEnabled = true;
+    if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(markImage, cx - w / 2, cy - h / 2, w, h);
   }
 
@@ -383,7 +379,7 @@
     var originY = y + Math.floor((size - drawn) / 2);
     var gridX = originX + QUIET * scale;
     var gridY = originY + QUIET * scale;
-    var pad = logoPad(count, scale, ec);
+    var plate = logoPlate(count, scale, ec);
     var thin = scale >= 3;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y, size, size);
@@ -400,15 +396,15 @@
       for (var col = 0; col < count; col++) {
         if (!qr.modules.get(row, col)) continue;
         if (thin && inFinder(row, col, count)) continue;
-        if (underLogo(col, row, count, scale, pad)) continue;
+        if (underLogo(col, row, count, scale, plate)) continue;
         var cellX = gridX + col * scale + inset;
         var cellY = gridY + row * scale + inset;
         if (radius) fillRoundRect(ctx, cellX, cellY, dot, dot, radius);
         else ctx.fillRect(cellX, cellY, dot, dot);
       }
     }
-    if (pad) {
-      drawLogo(ctx, gridX + count * scale / 2, gridY + count * scale / 2, pad);
+    if (plate) {
+      drawLogo(ctx, gridX + count * scale / 2, gridY + count * scale / 2, plate);
     }
   }
 
