@@ -74,7 +74,16 @@
     words: document.getElementById('words'),
     wordsHelp: document.getElementById('words-help'),
     heartsField: document.getElementById('hearts-field'),
-    heartRow: document.getElementById('heart-row')
+    heartRow: document.getElementById('heart-row'),
+    placeTools: document.getElementById('place-tools'),
+    placeQuery: document.getElementById('place-query'),
+    placeFind: document.getElementById('place-find'),
+    placeStatus: document.getElementById('place-status'),
+    placeHere: document.getElementById('place-here'),
+    placeMapEl: document.getElementById('place-map'),
+    placeAddress: document.getElementById('place-address'),
+    placeMeta: document.getElementById('place-meta'),
+    placeQr: document.getElementById('place-qr')
   };
 
   var current = null;
@@ -567,9 +576,10 @@
     { id: 'moon', name: 'Moon', group: 'mark', icon: 'moon' },
     { id: 'song', name: 'Song', group: 'mark', icon: 'song' },
     { id: 'kiss', name: 'A kiss', group: 'mark', icon: 'kiss' },
+    { id: 'pin', name: 'Pin', group: 'mark', icon: 'pin' },
     { id: 'comment', name: 'A comment', group: 'note', field: 'comment', label: 'Comment', help: 'A short note for this date. It prints on the sticker.', placeholder: 'Best night' },
     { id: 'date', name: 'The date', group: 'note', field: 'date', label: 'Date', help: 'How the date should read. 14 February, or Date 4.', placeholder: '14 February', kicker: 'the date' },
-    { id: 'place', name: 'The place', group: 'note', field: 'place', label: 'Place', help: 'Where you were.', placeholder: 'The little bar', kicker: 'the place' },
+    { id: 'place', name: 'The place', group: 'note', field: 'place', label: 'Place', help: 'The name that prints. Find it on the map, paste a maps link, or type it.', placeholder: 'The little bar', place: true },
     { id: 'felt', name: 'How it felt', group: 'note', field: 'felt', hearts: true, label: 'Words', help: 'Optional. A few words under the hearts.', placeholder: 'Still laughing', kicker: 'how it felt' },
     { id: 'ours', name: 'Our story', group: 'note', preset: 'our story' },
     { id: 'tonight', name: 'Date night', group: 'note', preset: 'date night' },
@@ -601,19 +611,50 @@
     }
   }
 
+  var place = {
+    address: '',
+    lat: null,
+    lng: null,
+    link: '',
+    autoName: 'The little bar'
+  };
+  var placeMap = null;
+  var placeMarker = null;
+  var placeLookupAt = 0;
+
+  function coordLabel(lat, lng) {
+    function part(value, pos, neg) {
+      return Math.abs(value).toFixed(4) + '° ' + (value < 0 ? neg : pos);
+    }
+    return part(lat, 'N', 'S') + '  ' + part(lng, 'E', 'W');
+  }
+
+  function mapsLink(lat, lng) {
+    return 'https://maps.google.com/?q=' + lat.toFixed(6) + ',' + lng.toFixed(6);
+  }
+
+  function placeDetailText(name) {
+    var detail = String(place.address || '').trim();
+    if (detail && detail.toLowerCase() === String(name || '').trim().toLowerCase()) detail = '';
+    if (!detail && place.lat != null && place.lng != null) detail = coordLabel(place.lat, place.lng);
+    return detail;
+  }
+
   function pageModel() {
     var design = designById(selectedDesign);
     var raw = design.field ? drafts[design.field] : (design.preset || '');
+    var words = stripPictographs(raw);
     return {
       mode: 'page',
       designId: design.id,
       designName: design.name,
-      words: stripPictographs(raw),
+      words: words,
       rawWords: String(raw || '').trim(),
       hearts: design.hearts ? heartCount : 0,
       kicker: design.kicker || '',
       ruled: !!design.preset,
       icon: design.icon || '',
+      placeDetail: design.place ? placeDetailText(words) : '',
       slug: design.id,
       sizeKey: selectedSize()
     };
@@ -631,6 +672,9 @@
     }
     if (model.hearts && model.words && sticker.heightMm < 36) {
       notes.push('A taller sticker fits the words under the hearts.');
+    }
+    if (model.placeDetail && sticker.widthMm < 30) {
+      notes.push('A wider sticker fits the address under the name.');
     }
     return notes.join(' ');
   }
@@ -672,114 +716,131 @@
 
   var ICONS = {
     heart: function (ctx, r) {
+      heartPath(ctx, r * 0.96);
+      ctx.stroke();
+    },
+    heartFill: function (ctx, r) {
       heartPath(ctx, r);
       ctx.fill();
     },
     heartOutline: function (ctx, r) {
-      heartPath(ctx, r);
+      heartPath(ctx, r * 0.96);
       ctx.stroke();
     },
     smile: function (ctx, r) {
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
       ctx.stroke();
-      var eye = Math.max(ctx.lineWidth * 0.42, r * 0.07);
+      var eye = Math.max(ctx.lineWidth * 0.55, r * 0.065);
       ctx.beginPath();
-      ctx.arc(-r * 0.32, -r * 0.16, eye, 0, Math.PI * 2);
+      ctx.arc(-r * 0.3, -r * 0.14, eye, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(r * 0.32, -r * 0.16, eye, 0, Math.PI * 2);
+      ctx.arc(r * 0.3, -r * 0.14, eye, 0, Math.PI * 2);
       ctx.fill();
       ctx.beginPath();
-      ctx.arc(0, r * 0.08, r * 0.5, 0.16 * Math.PI, 0.84 * Math.PI);
+      ctx.arc(0, r * 0.1, r * 0.4, 0.22 * Math.PI, 0.78 * Math.PI);
       ctx.stroke();
     },
     laugh: function (ctx, r) {
       ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(-r * 0.34, -r * 0.02, r * 0.2, 1.12 * Math.PI, 1.88 * Math.PI);
+      ctx.arc(-r * 0.32, -r * 0.02, r * 0.16, 1.18 * Math.PI, 1.82 * Math.PI);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(r * 0.34, -r * 0.02, r * 0.2, 1.12 * Math.PI, 1.88 * Math.PI);
+      ctx.arc(r * 0.32, -r * 0.02, r * 0.16, 1.18 * Math.PI, 1.82 * Math.PI);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(0, r * 0.05, r * 0.52, 0.12 * Math.PI, 0.88 * Math.PI);
+      ctx.arc(0, r * 0.08, r * 0.4, 0.16 * Math.PI, 0.84 * Math.PI);
       ctx.stroke();
     },
     star: function (ctx, r) {
-      starPath(ctx, r, 5, 0.46);
-      ctx.fill();
+      ctx.save();
+      ctx.lineJoin = 'miter';
+      ctx.miterLimit = 3;
+      starPath(ctx, r * 0.9, 5, 0.46);
+      ctx.stroke();
+      ctx.restore();
     },
     spark: function (ctx, r) {
-      starPath(ctx, r, 4, 0.28);
+      ctx.save();
+      ctx.lineJoin = 'miter';
+      ctx.miterLimit = 2;
+      starPath(ctx, r * 0.98, 4, 0.18);
       ctx.fill();
+      ctx.restore();
     },
     camera: function (ctx, r) {
-      var bw = r * 1.7;
-      var bh = r * 1.12;
+      var bw = r * 1.62;
+      var bh = r * 1.05;
       var x = -bw / 2;
-      var y = -bh / 2 + r * 0.16;
-      strokeRoundRect(ctx, x, y, bw, bh, r * 0.16);
+      var y = -bh / 2 + r * 0.18;
+      strokeRoundRect(ctx, x, y, bw, bh, r * 0.22);
       ctx.beginPath();
-      ctx.moveTo(-r * 0.28, y);
-      ctx.lineTo(-r * 0.08, y - r * 0.28);
-      ctx.lineTo(r * 0.42, y - r * 0.28);
-      ctx.lineTo(r * 0.58, y);
+      ctx.moveTo(-r * 0.22, y);
+      ctx.lineTo(-r * 0.06, y - r * 0.26);
+      ctx.lineTo(r * 0.36, y - r * 0.26);
+      ctx.lineTo(r * 0.5, y);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(0, y + bh * 0.54, r * 0.32, 0, Math.PI * 2);
+      ctx.arc(0, y + bh * 0.55, r * 0.3, 0, Math.PI * 2);
       ctx.stroke();
     },
     coffee: function (ctx, r) {
       ctx.beginPath();
-      ctx.moveTo(-r * 0.62, -r * 0.2);
-      ctx.lineTo(-r * 0.4, r * 0.48);
-      ctx.quadraticCurveTo(0, r * 0.82, r * 0.4, r * 0.48);
-      ctx.lineTo(r * 0.62, -r * 0.2);
+      ctx.moveTo(-r * 0.58, -r * 0.18);
+      ctx.lineTo(-r * 0.38, r * 0.46);
+      ctx.quadraticCurveTo(0, r * 0.78, r * 0.38, r * 0.46);
+      ctx.lineTo(r * 0.58, -r * 0.18);
+      ctx.closePath();
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(-r * 0.66, -r * 0.2);
-      ctx.lineTo(r * 0.66, -r * 0.2);
+      ctx.arc(r * 0.58, r * 0.06, r * 0.26, -0.55, 0.7);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(r * 0.62, r * 0.08, r * 0.28, -0.7, 0.85);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.24, -r * 0.38);
-      ctx.quadraticCurveTo(-r * 0.02, -r * 0.62, -r * 0.24, -r * 0.86);
-      ctx.moveTo(r * 0.12, -r * 0.38);
-      ctx.quadraticCurveTo(r * 0.34, -r * 0.62, r * 0.12, -r * 0.86);
+      ctx.moveTo(-r * 0.2, -r * 0.36);
+      ctx.quadraticCurveTo(0, -r * 0.58, -r * 0.2, -r * 0.8);
+      ctx.moveTo(r * 0.12, -r * 0.36);
+      ctx.quadraticCurveTo(r * 0.32, -r * 0.58, r * 0.12, -r * 0.8);
       ctx.stroke();
     },
     moon: function (ctx, r) {
       ctx.beginPath();
-      ctx.arc(-r * 0.06, r * 0.02, r * 0.9, 0, Math.PI * 2);
+      ctx.arc(-r * 0.08, 0, r * 0.82, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(r * 0.32, -r * 0.12, r * 0.72, 0, Math.PI * 2);
+      ctx.arc(r * 0.34, -r * 0.04, r * 0.68, 0, Math.PI * 2);
       ctx.fill();
     },
     song: function (ctx, r) {
       ctx.beginPath();
-      ctx.ellipse(-r * 0.28, r * 0.42, r * 0.36, r * 0.26, -0.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(r * 0.02, r * 0.22);
-      ctx.lineTo(r * 0.02, -r * 0.78);
+      ctx.ellipse(-r * 0.28, r * 0.4, r * 0.32, r * 0.22, -0.55, 0, Math.PI * 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(r * 0.02, -r * 0.78);
-      ctx.bezierCurveTo(r * 0.62, -r * 0.78, r * 0.92, -r * 0.32, r * 0.48, -r * 0.05);
+      ctx.moveTo(-r * 0.02, r * 0.28);
+      ctx.lineTo(-r * 0.02, -r * 0.72);
+      ctx.bezierCurveTo(r * 0.35, -r * 0.78, r * 0.78, -r * 0.42, r * 0.48, -r * 0.08);
       ctx.stroke();
     },
     kiss: function (ctx, r) {
-      ctx.font = 'italic 600 ' + Math.round(r * 1.75) + 'px "Crimson Text", Georgia, serif';
+      ctx.font = 'italic 600 ' + Math.round(r * 1.7) + 'px "Crimson Text", Georgia, serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText('x', 0, r * 0.08);
+    },
+    pin: function (ctx, r) {
+      ctx.beginPath();
+      ctx.moveTo(0, -r * 0.95);
+      ctx.bezierCurveTo(r * 0.78, -r * 0.95, r * 0.78, -r * 0.05, 0, r * 0.9);
+      ctx.bezierCurveTo(-r * 0.78, -r * 0.05, -r * 0.78, -r * 0.95, 0, -r * 0.95);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.32, r * 0.22, 0, Math.PI * 2);
+      ctx.stroke();
     }
   };
 
@@ -997,7 +1058,7 @@
       var cx = vertical ? box.x + box.w / 2 : box.x + cellW * (i + 0.5);
       var cy = vertical ? box.y + cellH * (i + 0.5) : box.y + box.h / 2;
       var cell = { x: cx - side / 2, y: cy - side / 2, w: side, h: side };
-      if (i < count) withIcon(ctx, cell, ICONS.heart, 0.075);
+      if (i < count) withIcon(ctx, cell, ICONS.heartFill, 0.07);
       else withIcon(ctx, cell, ICONS.heartOutline, 0.05);
     }
   }
@@ -1026,6 +1087,68 @@
     }, true);
   }
 
+  function drawDetail(ctx, text, box) {
+    var size = Math.max(11, Math.min(box.h * 0.46, box.w * 0.09));
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var lines = [];
+    var guard = 0;
+    while (guard < 14) {
+      ctx.font = '400 ' + size + 'px "Crimson Text", Georgia, serif';
+      lines = wrapCurrent(ctx, text, box.w * 0.94);
+      if (lines.length <= 2 && lines.length * size * 1.2 <= box.h) break;
+      if (size <= 9) break;
+      size -= 1;
+      guard += 1;
+    }
+    if (!lines.length) return;
+    if (lines.length > 2) {
+      lines = lines.slice(0, 2);
+      lines[1] = ellipsisToWidth(ctx, lines[1], box.w * 0.94);
+    }
+    var lineH = size * 1.15;
+    var blockH = lines.length * lineH;
+    var y = box.y + (box.h - blockH) / 2 + lineH / 2;
+    lines.forEach(function (line, index) {
+      ctx.fillText(ellipsisToWidth(ctx, line, box.w * 0.94), box.x + box.w / 2, y + index * lineH);
+    });
+  }
+
+  function drawPlace(ctx, box, model) {
+    var name = model.words;
+    var detail = model.placeDetail || '';
+    var wide = box.w > box.h * 1.25;
+    var pinBox;
+    var textBox;
+    if (wide) {
+      var pinW = Math.min(box.w * 0.3, box.h);
+      pinBox = { x: box.x, y: box.y, w: pinW, h: box.h };
+      textBox = { x: box.x + pinW, y: box.y, w: box.w - pinW, h: box.h };
+    } else {
+      var pinH = box.h * (detail ? 0.36 : 0.5);
+      pinBox = { x: box.x, y: box.y, w: box.w, h: pinH };
+      textBox = { x: box.x, y: box.y + pinH, w: box.w, h: box.h - pinH };
+    }
+    withIcon(ctx, pinBox, ICONS.pin, 0.05);
+    if (!name && !detail) return;
+    if (!detail) {
+      drawTextBlock(ctx, name, textBox, true);
+      return;
+    }
+    if (!name) {
+      drawDetail(ctx, detail, textBox);
+      return;
+    }
+    if (textBox.h < 36 || textBox.h < textBox.w * 0.38) {
+      drawTextBlock(ctx, name, textBox, true);
+      return;
+    }
+    var nameH = textBox.h * 0.58;
+    drawTextBlock(ctx, name, { x: textBox.x, y: textBox.y, w: textBox.w, h: nameH }, true);
+    drawDetail(ctx, detail, { x: textBox.x, y: textBox.y + nameH, w: textBox.w, h: textBox.h - nameH });
+  }
+
   function renderPageSticker(canvas, model, sticker) {
     var width = canvas.width;
     var height = canvas.height;
@@ -1045,8 +1168,12 @@
       strokeRoundRect(ctx, metrics.frame.x, metrics.frame.y, metrics.frame.w, metrics.frame.h, metrics.radius);
     }
     var box = metrics.content;
+    if (model.designId === 'place') {
+      drawPlace(ctx, box, model);
+      return;
+    }
     if (model.icon && ICONS[model.icon]) {
-      withIcon(ctx, box, ICONS[model.icon], model.icon === 'kiss' ? 0.04 : 0.068);
+      withIcon(ctx, box, ICONS[model.icon], model.icon === 'kiss' ? 0.04 : 0.05);
       return;
     }
     if (model.hearts) {
@@ -1096,15 +1223,230 @@
     }
   }
 
+  function parseLatLng(text) {
+    var source = String(text || '').trim();
+    var at = source.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+    if (at) return { lat: +at[1], lng: +at[2] };
+    var query = source.match(/[?&](?:ll|q|query|destination)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/i);
+    if (query) return { lat: +query[1], lng: +query[2] };
+    var mlat = source.match(/[?&]mlat=(-?\d+(?:\.\d+)?)[^#]*[?&]mlon=(-?\d+(?:\.\d+)?)/i);
+    if (mlat) return { lat: +mlat[1], lng: +mlat[2] };
+    var hash = source.match(/#map=\d+\/(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)/);
+    if (hash) return { lat: +hash[1], lng: +hash[2] };
+    var pair = source.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+    if (pair && Math.abs(+pair[1]) <= 90 && Math.abs(+pair[2]) <= 180) {
+      return { lat: +pair[1], lng: +pair[2] };
+    }
+    return null;
+  }
+
+  function textFromMapsLink(text) {
+    try {
+      var url = new URL(String(text || '').trim());
+      var q = url.searchParams.get('q') || url.searchParams.get('query') || '';
+      if (q && !parseLatLng(q)) return q;
+    } catch (err) {
+      return '';
+    }
+    return '';
+  }
+
+  function tidyPlacePart(value) {
+    var text = String(value || '').trim();
+    if (!text || /ward\s*\d+/i.test(text)) return '';
+    return text;
+  }
+
+  function shortPlace(item) {
+    var address = item.address || {};
+    var name = String(item.name || '').trim();
+    var street = tidyPlacePart([address.house_number, address.road].filter(Boolean).join(' '));
+    if (street && name && street.toLowerCase() === name.toLowerCase()) street = '';
+    var area = tidyPlacePart(address.suburb || address.neighbourhood || address.quarter || '');
+    var city = tidyPlacePart(address.city || address.town || address.village || address.hamlet || address.municipality || '');
+    var bits = [];
+    if (street) bits.push(street);
+    if (area && bits.indexOf(area) === -1) bits.push(area);
+    else if (city && bits.indexOf(city) === -1) bits.push(city);
+    if (bits.length) return bits.join(', ');
+    var parts = String(item.display_name || '').split(',').map(function (part) {
+      return tidyPlacePart(part);
+    }).filter(function (part) {
+      return part && part.toLowerCase() !== name.toLowerCase();
+    });
+    return parts.slice(0, 2).join(', ');
+  }
+
+  function nameFromPlace(item) {
+    var address = item.address || {};
+    return item.name || address.amenity || address.tourism || address.shop || address.leisure || address.road || shortPlace(item);
+  }
+
+  function showPlaceMeta() {
+    var known = place.lat != null && place.lng != null;
+    els.placeMeta.hidden = !known;
+    els.placeQr.hidden = !known;
+    if (!known) return;
+    els.placeMeta.textContent = coordLabel(place.lat, place.lng) + ' · ' + place.link;
+  }
+
+  function pinIcon() {
+    return L.divIcon({
+      className: 'place-pin',
+      html: '<span></span>',
+      iconSize: [16, 16],
+      iconAnchor: [8, 8]
+    });
+  }
+
+  function movePlaceMarker(lat, lng, zoom) {
+    if (!placeMap) return;
+    if (!placeMarker) placeMarker = L.marker([lat, lng], { icon: pinIcon() }).addTo(placeMap);
+    else placeMarker.setLatLng([lat, lng]);
+    placeMap.setView([lat, lng], zoom || Math.max(placeMap.getZoom(), 16));
+  }
+
+  function applyFoundPlace(found) {
+    var name = String(found.name || '').trim();
+    if (!drafts.place || drafts.place === place.autoName) {
+      if (name) {
+        drafts.place = name;
+        place.autoName = name;
+        if (selectedDesign === 'place') els.words.value = name;
+      }
+    } else if (name) {
+      place.autoName = name;
+    }
+    place.address = String(found.address || '').trim();
+    place.lat = found.lat;
+    place.lng = found.lng;
+    place.link = mapsLink(found.lat, found.lng);
+    els.placeAddress.value = place.address;
+    showPlaceMeta();
+    movePlaceMarker(found.lat, found.lng);
+    els.placeStatus.textContent = name
+      ? 'Set to ' + name + '. Change the name if you want different words on the sticker.'
+      : 'Pin set. Add the name you want on the sticker.';
+    if (mode === 'page' && selectedDesign === 'place') {
+      previewPage();
+      queueRefresh(0);
+    }
+  }
+
+  function lookupLatLng(lat, lng) {
+    var now = Date.now();
+    if (now - placeLookupAt < 700) return;
+    placeLookupAt = now;
+    els.placeStatus.textContent = 'Looking up that spot…';
+    fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng), {
+      headers: { 'Accept': 'application/json' }
+    }).then(function (response) {
+      if (!response.ok) throw new Error('lookup');
+      return response.json();
+    }).then(function (item) {
+      if (!item || item.error) {
+        applyFoundPlace({ name: '', address: '', lat: lat, lng: lng });
+        return;
+      }
+      applyFoundPlace({
+        name: nameFromPlace(item),
+        address: shortPlace(item),
+        lat: lat,
+        lng: lng
+      });
+    }).catch(function () {
+      applyFoundPlace({ name: '', address: '', lat: lat, lng: lng });
+      els.placeStatus.textContent = 'The pin is set. The address lookup didn’t answer, so the coordinates will print.';
+    });
+  }
+
+  function lookupQuery(raw) {
+    var text = String(raw || '').trim();
+    if (!text) {
+      els.placeStatus.textContent = 'Type an address, coordinates, or a maps link.';
+      return;
+    }
+    var coords = parseLatLng(text);
+    if (coords) {
+      lookupLatLng(coords.lat, coords.lng);
+      return;
+    }
+    var fromLink = /^https?:\/\//i.test(text) ? textFromMapsLink(text) : '';
+    var query = fromLink || text;
+    if (/^https?:\/\//i.test(query)) {
+      els.placeStatus.textContent = 'That link has no coordinates. Paste the full maps address, or search for the place name.';
+      return;
+    }
+    var now = Date.now();
+    if (now - placeLookupAt < 700) return;
+    placeLookupAt = now;
+    els.placeStatus.textContent = 'Searching…';
+    fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&q=' + encodeURIComponent(query), {
+      headers: { 'Accept': 'application/json' }
+    }).then(function (response) {
+      if (!response.ok) throw new Error('search');
+      return response.json();
+    }).then(function (items) {
+      var item = items && items[0];
+      if (!item) {
+        els.placeStatus.textContent = 'Nothing matched. Try a street and a city, or tap the map.';
+        return;
+      }
+      applyFoundPlace({
+        name: nameFromPlace(item),
+        address: shortPlace(item),
+        lat: +item.lat,
+        lng: +item.lon
+      });
+    }).catch(function () {
+      els.placeStatus.textContent = 'The search didn’t answer. Check the connection, or tap the map.';
+    });
+  }
+
+  function ensurePlaceMap() {
+    if (placeMap) {
+      setTimeout(function () { placeMap.invalidateSize(); }, 80);
+      return;
+    }
+    if (typeof L === 'undefined') {
+      els.placeStatus.textContent = 'The map didn’t load. Search or paste a link still works.';
+      return;
+    }
+    placeMap = L.map(els.placeMapEl, { scrollWheelZoom: false }).setView([20, 0], 2);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap'
+    }).addTo(placeMap);
+    placeMap.on('click', function (event) {
+      lookupLatLng(event.latlng.lat, event.latlng.lng);
+    });
+    if (place.lat != null && place.lng != null) movePlaceMarker(place.lat, place.lng, 16);
+    setTimeout(function () { placeMap.invalidateSize(); }, 120);
+  }
+
+  function usePlaceForQr() {
+    if (!place.link) return;
+    els.link.value = place.link;
+    var name = String(drafts.place || '').trim();
+    if (name) els.caption.value = name;
+    setMode('qr');
+  }
+
   function syncPageFields() {
     var design = designById(selectedDesign);
     els.wordsField.hidden = !design.field;
     els.heartsField.hidden = !design.hearts;
+    els.placeTools.hidden = !design.place;
     if (design.field) {
       els.wordsLabel.textContent = design.label;
       els.words.value = drafts[design.field];
       els.words.placeholder = design.placeholder || '';
       els.wordsHelp.textContent = design.help;
+    }
+    if (design.place) {
+      els.placeAddress.value = place.address;
+      showPlaceMeta();
+      ensurePlaceMap();
     }
     paintDesignButtons();
     paintHeartButtons();
@@ -1159,7 +1501,7 @@
       var ctx = canvas.getContext('2d');
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      withIcon(ctx, { x: 10, y: 10, w: canvas.width - 20, h: canvas.height - 20 }, ICONS[design.icon], design.icon === 'kiss' ? 0.04 : 0.07);
+      withIcon(ctx, { x: 10, y: 10, w: canvas.width - 20, h: canvas.height - 20 }, ICONS[design.icon], design.icon === 'kiss' ? 0.04 : 0.05);
     });
   }
 
@@ -1338,7 +1680,7 @@
 
   function fileKey(model) {
     if (model.mode === 'page') {
-      return ['page', model.sizeKey, model.designId, model.words, model.hearts].join('|');
+      return ['page', model.sizeKey, model.designId, model.words, model.hearts, model.placeDetail || ''].join('|');
     }
     return [model.sizeKey, model.ec, model.href, model.caption].join('|');
   }
@@ -1734,6 +2076,32 @@
       previewPage();
       queueRefresh(80);
     });
+    els.placeFind.addEventListener('click', function () { lookupQuery(els.placeQuery.value); });
+    els.placeQuery.addEventListener('keydown', function (event) {
+      if (event.key !== 'Enter') return;
+      event.preventDefault();
+      lookupQuery(els.placeQuery.value);
+    });
+    els.placeHere.addEventListener('click', function () {
+      if (!navigator.geolocation) {
+        els.placeStatus.textContent = 'This browser can’t share where you are. Search or tap the map.';
+        return;
+      }
+      els.placeStatus.textContent = 'Finding where you are…';
+      navigator.geolocation.getCurrentPosition(function (pos) {
+        lookupLatLng(pos.coords.latitude, pos.coords.longitude);
+      }, function () {
+        els.placeStatus.textContent = 'The location was blocked. Search or tap the map.';
+      }, { enableHighAccuracy: true, timeout: 8000 });
+    });
+    els.placeAddress.addEventListener('input', function () {
+      place.address = els.placeAddress.value;
+      if (mode === 'page' && selectedDesign === 'place') {
+        previewPage();
+        queueRefresh(80);
+      }
+    });
+    els.placeQr.addEventListener('click', usePlaceForQr);
 
     els.form.addEventListener('submit', function (event) {
       event.preventDefault();

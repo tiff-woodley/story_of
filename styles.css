@@ -348,6 +348,67 @@ header { margin-bottom: 26px; }
 
 .heart-btn.is-on svg path { fill: currentColor; }
 
+.place-search {
+  display: flex;
+  gap: 8px;
+}
+
+.place-search .text-input { flex: 1 1 auto; min-width: 0; }
+
+.place-search .btn,
+.place-actions .btn,
+.place-qr {
+  flex: 0 0 auto;
+}
+
+.place-actions {
+  display: flex;
+  margin-top: 8px;
+}
+
+.place-map {
+  height: 240px;
+  margin-top: 12px;
+  border: 1.5px solid var(--ink);
+  background: #f4f1ee;
+}
+
+.place-meta {
+  margin-top: 8px;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  overflow-wrap: anywhere;
+}
+
+.place-qr { width: 100%; margin-top: 4px; }
+
+.place-pin span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #333333;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 0 5px rgba(51, 51, 51, 0.18);
+}
+
+.leaflet-container {
+  font-family: "Crimson Text", Georgia, serif;
+  background: #f4f1ee;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  color: #333333;
+  border-bottom-color: #333333;
+}
+
+.leaflet-control-attribution {
+  font-size: 11px;
+  background: rgba(255, 255, 255, 0.88);
+  color: #333333;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

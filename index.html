@@ -10,7 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=2">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="styles.css?v=3">
 </head>
 <body>
   <div class="print-root" id="print-root" aria-hidden="true">
@@ -79,6 +80,26 @@
               <input class="text-input" id="words" name="words" type="text" maxlength="80" autocomplete="off" placeholder="Best night">
               <p class="field-help" id="words-help">A short note for this date. It prints on the sticker.</p>
             </div>
+            <div id="place-tools" hidden>
+              <div class="field">
+                <label class="field-label" for="place-query">Find the place</label>
+                <div class="place-search">
+                  <input class="text-input" id="place-query" type="text" maxlength="300" autocomplete="off" placeholder="Address, coordinates, or a maps link" aria-describedby="place-status">
+                  <button class="btn" id="place-find" type="button">Find</button>
+                </div>
+                <p class="field-help" id="place-status">Search, paste a maps link, tap the map, or use where you are. OpenStreetMap looks it up. The sticker is still made here.</p>
+              </div>
+              <div class="place-actions">
+                <button class="btn" id="place-here" type="button">Where I am</button>
+              </div>
+              <div id="place-map" class="place-map"></div>
+              <div class="field">
+                <label class="field-label" for="place-address">Address</label>
+                <input class="text-input" id="place-address" type="text" maxlength="120" autocomplete="off" placeholder="Prints under the name">
+                <p class="place-meta" id="place-meta" hidden></p>
+              </div>
+              <button class="btn place-qr" id="place-qr" type="button" hidden>Use this place for the QR code</button>
+            </div>
           </div>
 
           <div class="actions">
@@ -107,6 +128,7 @@
   </main>
 
   <script src="vendor/qrcode.min.js"></script>
-  <script src="app.js?v=10"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
