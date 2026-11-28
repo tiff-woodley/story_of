@@ -129,7 +129,9 @@ header { margin-bottom: 26px; }
 .select:focus-visible,
 .btn:focus-visible,
 .mode:focus-visible,
-.mark-btn:focus-visible,
+.emoji-tab:focus-visible,
+.emoji-btn:focus-visible,
+.emoji-tone:focus-visible,
 .note-btn:focus-visible,
 .heart-btn:focus-visible,
 .check input:focus-visible {
@@ -249,7 +251,6 @@ header { margin-bottom: 26px; }
 }
 
 .mode:hover:not(.is-on),
-.mark-btn:hover,
 .note-btn:hover,
 .heart-btn:hover:not(.is-on) {
   background: var(--desk);
@@ -262,13 +263,97 @@ header { margin-bottom: 26px; }
   margin-bottom: 4px;
 }
 
-.mark-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 8px;
+.emoji-picker {
+  margin-top: 4px;
+  border: 1.5px solid var(--ink);
+  background: var(--card);
 }
 
-.mark-btn,
+.emoji-tabs {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  padding: 4px;
+  border-bottom: 1.5px solid var(--ink);
+}
+
+.emoji-tab,
+.emoji-btn,
+.emoji-tone {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+}
+
+.emoji-tab {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.emoji-tab.is-on,
+.emoji-btn.is-on,
+.emoji-tone.is-on {
+  background: var(--desk);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.emoji-search {
+  width: calc(100% - 12px);
+  margin: 6px;
+}
+
+.emoji-tones {
+  display: flex;
+  gap: 4px;
+  padding: 0 6px 6px;
+}
+
+.emoji-tone {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 2px;
+  max-height: 248px;
+  overflow-y: auto;
+  padding: 4px 6px 8px;
+}
+
+.emoji-grid:empty::before,
+.emoji-empty {
+  grid-column: 1 / -1;
+  padding: 16px 8px;
+  text-align: center;
+  font-family: "Crimson Text", Georgia, serif;
+  font-size: 1rem;
+}
+
+.emoji-btn {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.emoji-btn:hover,
+.emoji-tab:hover:not(.is-on),
+.emoji-tone:hover:not(.is-on) {
+  background: var(--desk);
+}
+
 .note-btn,
 .heart-btn {
   appearance: none;
@@ -278,21 +363,6 @@ header { margin-bottom: 26px; }
   cursor: pointer;
 }
 
-.mark-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  aspect-ratio: 1;
-  padding: 7px;
-}
-
-.mark-btn canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.mark-btn.is-on,
 .note-btn.is-on {
   background: var(--desk);
   box-shadow: inset 0 0 0 2px var(--ink);

@@ -67,7 +67,10 @@
     modePage: document.getElementById('mode-page'),
     qrFields: document.getElementById('qr-fields'),
     pageFields: document.getElementById('page-fields'),
-    markGrid: document.getElementById('mark-grid'),
+    emojiTabs: document.getElementById('emoji-tabs'),
+    emojiSearch: document.getElementById('emoji-search'),
+    emojiTones: document.getElementById('emoji-tones'),
+    emojiGrid: document.getElementById('emoji-grid'),
     noteGrid: document.getElementById('note-grid'),
     wordsField: document.getElementById('words-field'),
     wordsLabel: document.getElementById('words-label'),
@@ -82,6 +85,7 @@
     placeHere: document.getElementById('place-here'),
     placeMapEl: document.getElementById('place-map'),
     placeAddress: document.getElementById('place-address'),
+    placeCoords: document.getElementById('place-coords'),
     placeMeta: document.getElementById('place-meta'),
     placeQr: document.getElementById('place-qr')
   };
@@ -98,7 +102,10 @@
   var fontsReady = null;
   var selectedId = '50x50';
   var mode = 'qr';
-  var selectedDesign = 'heart';
+  var selectedDesign = 'emoji';
+  var selectedEmoji = '😊';
+  var emojiGroup = 'smile';
+  var emojiQuery = '';
   var heartCount = 5;
   var drafts = {
     comment: 'Best night',
@@ -124,7 +131,10 @@
     els.face.classList.toggle('is-round', sticker.shape === 'round');
     els.face.setAttribute('role', 'img');
     var faceName = sticker.name + ' Marklife sticker';
-    if (mode === 'page') faceName = designById(selectedDesign).name + ' on a ' + sticker.name + ' sticker';
+    if (mode === 'page') {
+      var pageDesign = designById(selectedDesign);
+      faceName = (pageDesign.emoji ? selectedEmoji + ' ' : '') + pageDesign.name + ' on a ' + sticker.name + ' sticker';
+    }
     els.face.setAttribute('aria-label', faceName);
     els.sizeNote.textContent = sticker.name + ' sticker, at actual size for a Marklife printer.';
     setPageSize(sticker);
@@ -566,17 +576,7 @@
   }
 
   var DESIGNS = [
-    { id: 'heart', name: 'Heart', group: 'mark', icon: 'heart' },
-    { id: 'smile', name: 'Smile', group: 'mark', icon: 'smile' },
-    { id: 'laugh', name: 'Laugh', group: 'mark', icon: 'laugh' },
-    { id: 'star', name: 'Star', group: 'mark', icon: 'star' },
-    { id: 'spark', name: 'Spark', group: 'mark', icon: 'spark' },
-    { id: 'camera', name: 'Camera', group: 'mark', icon: 'camera' },
-    { id: 'coffee', name: 'Coffee', group: 'mark', icon: 'coffee' },
-    { id: 'moon', name: 'Moon', group: 'mark', icon: 'moon' },
-    { id: 'song', name: 'Song', group: 'mark', icon: 'song' },
-    { id: 'kiss', name: 'A kiss', group: 'mark', icon: 'kiss' },
-    { id: 'pin', name: 'Pin', group: 'mark', icon: 'pin' },
+    { id: 'emoji', name: 'Emoji', group: 'mark', emoji: true },
     { id: 'comment', name: 'A comment', group: 'note', field: 'comment', label: 'Comment', help: 'A short note for this date. It prints on the sticker.', placeholder: 'Best night' },
     { id: 'date', name: 'The date', group: 'note', field: 'date', label: 'Date', help: 'How the date should read. 14 February, or Date 4.', placeholder: '14 February', kicker: 'the date' },
     { id: 'place', name: 'The place', group: 'note', field: 'place', label: 'Place', help: 'The name that prints. Find it on the map, paste a maps link, or type it.', placeholder: 'The little bar', place: true },
@@ -616,7 +616,8 @@
     lat: null,
     lng: null,
     link: '',
-    autoName: 'The little bar'
+    autoName: 'The little bar',
+    printCoords: true
   };
   var placeMap = null;
   var placeMarker = null;
@@ -636,8 +637,10 @@
   function placeDetailText(name) {
     var detail = String(place.address || '').trim();
     if (detail && detail.toLowerCase() === String(name || '').trim().toLowerCase()) detail = '';
-    if (!detail && place.lat != null && place.lng != null) detail = coordLabel(place.lat, place.lng);
-    return detail;
+    var coords = '';
+    if (place.printCoords && place.lat != null && place.lng != null) coords = coordLabel(place.lat, place.lng);
+    if (detail && coords) return detail + '\n' + coords;
+    return detail || coords;
   }
 
   function pageModel() {
@@ -654,6 +657,7 @@
       kicker: design.kicker || '',
       ruled: !!design.preset,
       icon: design.icon || '',
+      emoji: design.emoji ? selectedEmoji : '',
       placeDetail: design.place ? placeDetailText(words) : '',
       slug: design.id,
       sizeKey: selectedSize()
@@ -663,7 +667,7 @@
   function pageWarning(sticker, model) {
     var notes = [];
     if (model.rawWords && !model.words) {
-      notes.push('Picture emoji won’t print clearly. Choose a mark above, or write the note in words.');
+      notes.push('Picture emoji in the note won’t print clearly. Pick one from the emoji panel, or write the note in words.');
     }
     if (model.words && model.words.length > 22 && sticker.widthMm < 30) {
       notes.push('A wider sticker fits a longer note.');
@@ -675,6 +679,9 @@
     }
     if (model.placeDetail && sticker.widthMm < 30) {
       notes.push('A wider sticker fits the address under the name.');
+    }
+    if (model.placeDetail && model.placeDetail.indexOf('\n') !== -1 && sticker.heightMm < 40) {
+      notes.push('A taller sticker fits the coordinates under the address.');
     }
     return notes.join(' ');
   }
@@ -1087,8 +1094,18 @@
     }, true);
   }
 
+  function detailLines(ctx, text, maxWidth) {
+    var lines = [];
+    String(text || '').split('\n').forEach(function (block) {
+      var part = block.trim();
+      if (!part) return;
+      wrapCurrent(ctx, part, maxWidth).forEach(function (line) { lines.push(line); });
+    });
+    return lines;
+  }
+
   function drawDetail(ctx, text, box) {
-    var size = Math.max(11, Math.min(box.h * 0.46, box.w * 0.09));
+    var size = Math.max(11, Math.min(box.h * 0.42, box.w * 0.09));
     ctx.fillStyle = '#000000';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1096,16 +1113,16 @@
     var guard = 0;
     while (guard < 14) {
       ctx.font = '400 ' + size + 'px "Crimson Text", Georgia, serif';
-      lines = wrapCurrent(ctx, text, box.w * 0.94);
-      if (lines.length <= 2 && lines.length * size * 1.2 <= box.h) break;
+      lines = detailLines(ctx, text, box.w * 0.94);
+      if (lines.length <= 3 && lines.length * size * 1.2 <= box.h) break;
       if (size <= 9) break;
       size -= 1;
       guard += 1;
     }
     if (!lines.length) return;
-    if (lines.length > 2) {
-      lines = lines.slice(0, 2);
-      lines[1] = ellipsisToWidth(ctx, lines[1], box.w * 0.94);
+    if (lines.length > 3) {
+      lines = lines.slice(0, 3);
+      lines[2] = ellipsisToWidth(ctx, lines[2], box.w * 0.94);
     }
     var lineH = size * 1.15;
     var blockH = lines.length * lineH;
@@ -1149,6 +1166,62 @@
     drawDetail(ctx, detail, { x: textBox.x, y: textBox.y + nameH, w: textBox.w, h: textBox.h - nameH });
   }
 
+  function drawEmojiMark(ctx, box, emoji) {
+    var side = Math.floor(Math.min(box.w, box.h) * 0.9);
+    if (side < 8 || !emoji) return;
+    var off = document.createElement('canvas');
+    off.width = side;
+    off.height = side;
+    var octx = off.getContext('2d', { willReadFrequently: true });
+    octx.clearRect(0, 0, side, side);
+    octx.textAlign = 'center';
+    octx.textBaseline = 'middle';
+    var font = Math.floor(side * 0.78) + 'px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+    octx.font = font;
+    octx.fillText(emoji, side / 2, side / 2 + side * 0.06);
+    var image;
+    try {
+      image = octx.getImageData(0, 0, side, side);
+    } catch (err) {
+      image = null;
+    }
+    if (image) {
+      var data = image.data;
+      var minLum = 255;
+      var opaque = 0;
+      var i;
+      for (i = 0; i < data.length; i += 4) {
+        if (data[i + 3] < 16) continue;
+        opaque += 1;
+        var lum = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+        if (lum < minLum) minLum = lum;
+      }
+      var flat = minLum > 150;
+      for (i = 0; i < data.length; i += 4) {
+        var alpha = data[i + 3];
+        var tone = 255;
+        if (alpha >= 16 && opaque > 8) {
+          var value = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+          if (flat || value < 168) tone = 0;
+        }
+        data[i] = tone;
+        data[i + 1] = tone;
+        data[i + 2] = tone;
+        data[i + 3] = 255;
+      }
+      octx.putImageData(image, 0, 0);
+    } else {
+      octx.fillStyle = '#ffffff';
+      octx.fillRect(0, 0, side, side);
+      octx.fillStyle = '#000000';
+      octx.font = font;
+      octx.textAlign = 'center';
+      octx.textBaseline = 'middle';
+      octx.fillText(emoji, side / 2, side / 2 + side * 0.06);
+    }
+    ctx.drawImage(off, box.x + (box.w - side) / 2, box.y + (box.h - side) / 2);
+  }
+
   function renderPageSticker(canvas, model, sticker) {
     var width = canvas.width;
     var height = canvas.height;
@@ -1170,6 +1243,10 @@
     var box = metrics.content;
     if (model.designId === 'place') {
       drawPlace(ctx, box, model);
+      return;
+    }
+    if (model.emoji) {
+      drawEmojiMark(ctx, box, model.emoji);
       return;
     }
     if (model.icon && ICONS[model.icon]) {
@@ -1333,17 +1410,39 @@
     }
   }
 
+  function fetchJson(url) {
+    return fetch(url, { headers: { 'Accept': 'application/json' } }).then(function (response) {
+      if (!response.ok) throw new Error('lookup');
+      return response.json();
+    });
+  }
+
+  function fromPhoton(feature) {
+    if (!feature || !feature.geometry) return null;
+    var props = feature.properties || {};
+    var coords = feature.geometry.coordinates || [];
+    if (coords.length < 2 || !isFinite(+coords[0]) || !isFinite(+coords[1])) return null;
+    var street = [props.housenumber, props.street].filter(Boolean).join(' ');
+    var area = props.district || props.locality || props.city || props.state || '';
+    if (street && props.name && street.toLowerCase() === String(props.name).toLowerCase()) street = '';
+    var bits = [];
+    if (street) bits.push(street);
+    if (area && bits.indexOf(area) === -1) bits.push(area);
+    return {
+      name: props.name || street || area || '',
+      address: bits.join(', '),
+      lat: +coords[1],
+      lng: +coords[0]
+    };
+  }
+
   function lookupLatLng(lat, lng) {
     var now = Date.now();
     if (now - placeLookupAt < 700) return;
     placeLookupAt = now;
     els.placeStatus.textContent = 'Looking up that spot…';
-    fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng), {
-      headers: { 'Accept': 'application/json' }
-    }).then(function (response) {
-      if (!response.ok) throw new Error('lookup');
-      return response.json();
-    }).then(function (item) {
+    var photon = 'https://photon.komoot.io/reverse?lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng);
+    fetchJson('https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng)).then(function (item) {
       if (!item || item.error) {
         applyFoundPlace({ name: '', address: '', lat: lat, lng: lng });
         return;
@@ -1355,8 +1454,16 @@
         lng: lng
       });
     }).catch(function () {
+      return fetchJson(photon).then(function (data) {
+        var found = fromPhoton(data.features && data.features[0]);
+        if (!found) throw new Error('none');
+        found.lat = lat;
+        found.lng = lng;
+        applyFoundPlace(found);
+      });
+    }).catch(function () {
       applyFoundPlace({ name: '', address: '', lat: lat, lng: lng });
-      els.placeStatus.textContent = 'The pin is set. The address lookup didn’t answer, so the coordinates will print.';
+      els.placeStatus.textContent = 'The pin is set. The address lookup didn’t answer, so you can still print the coordinates.';
     });
   }
 
@@ -1381,12 +1488,8 @@
     if (now - placeLookupAt < 700) return;
     placeLookupAt = now;
     els.placeStatus.textContent = 'Searching…';
-    fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&q=' + encodeURIComponent(query), {
-      headers: { 'Accept': 'application/json' }
-    }).then(function (response) {
-      if (!response.ok) throw new Error('search');
-      return response.json();
-    }).then(function (items) {
+    var photon = 'https://photon.komoot.io/api/?limit=1&q=' + encodeURIComponent(query);
+    fetchJson('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=1&q=' + encodeURIComponent(query)).then(function (items) {
       var item = items && items[0];
       if (!item) {
         els.placeStatus.textContent = 'Nothing matched. Try a street and a city, or tap the map.';
@@ -1397,6 +1500,15 @@
         address: shortPlace(item),
         lat: +item.lat,
         lng: +item.lon
+      });
+    }).catch(function () {
+      return fetchJson(photon).then(function (data) {
+        var found = fromPhoton(data.features && data.features[0]);
+        if (!found) {
+          els.placeStatus.textContent = 'Nothing matched. Try a street and a city, or tap the map.';
+          return;
+        }
+        applyFoundPlace(found);
       });
     }).catch(function () {
       els.placeStatus.textContent = 'The search didn’t answer. Check the connection, or tap the map.';
@@ -1413,10 +1525,22 @@
       return;
     }
     placeMap = L.map(els.placeMapEl, { scrollWheelZoom: false }).setView([20, 0], 2);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    var tiles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
       maxZoom: 19,
-      attribution: '&copy; OpenStreetMap'
-    }).addTo(placeMap);
+      attribution: '&copy; Esri'
+    });
+    var sawTile = false;
+    var announcedTile = false;
+    tiles.on('tileload', function () { sawTile = true; });
+    tiles.on('tileerror', function () {
+      if (sawTile || announcedTile) return;
+      announcedTile = true;
+      setTimeout(function () {
+        if (sawTile) return;
+        els.placeStatus.textContent = 'The map pictures didn’t load. Search, paste a link, or type the coordinates still works.';
+      }, 1200);
+    });
+    tiles.addTo(placeMap);
     placeMap.on('click', function (event) {
       lookupLatLng(event.latlng.lat, event.latlng.lng);
     });
@@ -1445,11 +1569,14 @@
     }
     if (design.place) {
       els.placeAddress.value = place.address;
+      els.placeCoords.checked = place.printCoords;
       showPlaceMeta();
       ensurePlaceMap();
     }
     paintDesignButtons();
     paintHeartButtons();
+    paintEmojiTabs();
+    renderEmojiGrid();
   }
 
   function previewPage() {
@@ -1494,39 +1621,157 @@
     refresh();
   }
 
-  function paintMarkCanvases() {
-    DESIGNS.forEach(function (design) {
-      if (!design._canvas || !ICONS[design.icon]) return;
-      var canvas = design._canvas;
-      var ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      withIcon(ctx, { x: 10, y: 10, w: canvas.width - 20, h: canvas.height - 20 }, ICONS[design.icon], design.icon === 'kiss' ? 0.04 : 0.05);
+  function emojiCatalog() {
+    return (typeof STORY_EMOJI !== 'undefined' && STORY_EMOJI) || [];
+  }
+
+  function emojiLabel(item) {
+    var words = String(item.k || '').split(' ').filter(Boolean);
+    var label = [];
+    for (var i = 0; i < words.length && label.length < 4; i++) {
+      if (label.indexOf(words[i]) === -1) label.push(words[i]);
+    }
+    return label.join(' ') || item.e;
+  }
+
+  function findEmojiItem(glyph) {
+    var groups = emojiCatalog();
+    for (var i = 0; i < groups.length; i++) {
+      var items = groups[i].items;
+      for (var j = 0; j < items.length; j++) {
+        var item = items[j];
+        if (item.e === glyph) return item;
+        if (item.s && item.s.indexOf(glyph) !== -1) return item;
+      }
+    }
+    return null;
+  }
+
+  function paintEmojiTabs() {
+    var tabs = els.emojiTabs.children;
+    for (var i = 0; i < tabs.length; i++) {
+      var on = !emojiQuery && tabs[i].getAttribute('data-group') === emojiGroup;
+      tabs[i].classList.toggle('is-on', on);
+      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
+    }
+  }
+
+  function renderEmojiTones() {
+    var family = selectedDesign === 'emoji' ? findEmojiItem(selectedEmoji) : null;
+    if (!family || !family.s || !family.s.length) {
+      els.emojiTones.hidden = true;
+      els.emojiTones.innerHTML = '';
+      return;
+    }
+    els.emojiTones.hidden = false;
+    els.emojiTones.innerHTML = '';
+    [family.e].concat(family.s).forEach(function (glyph) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'emoji-tone';
+      button.textContent = glyph;
+      button.title = 'Skin tone';
+      button.setAttribute('aria-label', glyph === family.e ? 'Default tone' : 'Skin tone');
+      var on = glyph === selectedEmoji;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-pressed', on ? 'true' : 'false');
+      button.addEventListener('click', function () {
+        selectedEmoji = glyph;
+        selectDesign('emoji');
+      });
+      els.emojiTones.appendChild(button);
     });
   }
 
-  function buildCatalog() {
-    DESIGNS.forEach(function (design) {
+  function renderEmojiGrid() {
+    var groups = emojiCatalog();
+    var query = emojiQuery.trim().toLowerCase();
+    var picks = [];
+    if (!groups.length) {
+      els.emojiGrid.innerHTML = '<p class="emoji-empty">The emoji list didn’t load. Refresh the page.</p>';
+      return;
+    }
+    if (query) {
+      for (var i = 0; i < groups.length && picks.length < 180; i++) {
+        var items = groups[i].items;
+        for (var j = 0; j < items.length && picks.length < 180; j++) {
+          if (items[j].k.indexOf(query) !== -1 || items[j].e.indexOf(query) !== -1) picks.push(items[j]);
+        }
+      }
+    } else {
+      for (var g = 0; g < groups.length; g++) {
+        if (groups[g].id === emojiGroup) {
+          picks = groups[g].items;
+          break;
+        }
+      }
+    }
+    els.emojiGrid.innerHTML = '';
+    if (!picks.length) {
+      els.emojiGrid.innerHTML = '<p class="emoji-empty">Nothing matches.</p>';
+      renderEmojiTones();
+      return;
+    }
+    var frag = document.createDocumentFragment();
+    picks.forEach(function (item) {
       var button = document.createElement('button');
       button.type = 'button';
-      button.className = design.group === 'mark' ? 'mark-btn' : 'note-btn';
+      button.className = 'emoji-btn';
+      button.textContent = item.e;
+      button.title = emojiLabel(item);
+      button.setAttribute('role', 'option');
+      button.setAttribute('aria-label', emojiLabel(item));
+      var on = selectedDesign === 'emoji' && item.e === selectedEmoji;
+      button.classList.toggle('is-on', on);
+      button.setAttribute('aria-selected', on ? 'true' : 'false');
+      button.addEventListener('click', function () {
+        selectedEmoji = item.e;
+        selectDesign('emoji');
+      });
+      frag.appendChild(button);
+    });
+    els.emojiGrid.appendChild(frag);
+    renderEmojiTones();
+  }
+
+  function buildEmojiPicker() {
+    var groups = emojiCatalog();
+    groups.forEach(function (group) {
+      var tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'emoji-tab';
+      tab.textContent = group.icon;
+      tab.title = group.name;
+      tab.setAttribute('role', 'tab');
+      tab.setAttribute('data-group', group.id);
+      tab.setAttribute('aria-label', group.name);
+      tab.addEventListener('click', function () {
+        emojiGroup = group.id;
+        emojiQuery = '';
+        els.emojiSearch.value = '';
+        paintEmojiTabs();
+        renderEmojiGrid();
+        els.emojiGrid.scrollTop = 0;
+      });
+      els.emojiTabs.appendChild(tab);
+    });
+    paintEmojiTabs();
+    renderEmojiGrid();
+  }
+
+  function buildCatalog() {
+    buildEmojiPicker();
+    DESIGNS.forEach(function (design) {
+      if (design.group !== 'note') return;
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'note-btn';
       if (design.preset) button.classList.add('is-phrase');
       button.setAttribute('data-design', design.id);
       button.setAttribute('aria-pressed', 'false');
-      if (design.group === 'mark') {
-        button.setAttribute('aria-label', design.name);
-        button.title = design.name;
-        var canvas = document.createElement('canvas');
-        canvas.width = 128;
-        canvas.height = 128;
-        canvas.setAttribute('aria-hidden', 'true');
-        button.appendChild(canvas);
-        design._canvas = canvas;
-      } else {
-        button.textContent = design.name;
-      }
+      button.textContent = design.name;
       button.addEventListener('click', function () { selectDesign(design.id); });
-      (design.group === 'mark' ? els.markGrid : els.noteGrid).appendChild(button);
+      els.noteGrid.appendChild(button);
     });
     for (var n = 1; n <= 5; n++) {
       var heart = document.createElement('button');
@@ -1544,7 +1789,6 @@
       })(n);
       els.heartRow.appendChild(heart);
     }
-    loadFonts().then(paintMarkCanvases);
   }
 
   function extractUrl(raw) {
@@ -1680,7 +1924,7 @@
 
   function fileKey(model) {
     if (model.mode === 'page') {
-      return ['page', model.sizeKey, model.designId, model.words, model.hearts, model.placeDetail || ''].join('|');
+      return ['page', model.sizeKey, model.designId, model.emoji || '', model.words, model.hearts, model.placeDetail || ''].join('|');
     }
     return [model.sizeKey, model.ec, model.href, model.caption].join('|');
   }
@@ -2100,6 +2344,21 @@
         previewPage();
         queueRefresh(80);
       }
+    });
+    els.placeCoords.addEventListener('change', function () {
+      place.printCoords = els.placeCoords.checked;
+      if (mode === 'page' && selectedDesign === 'place') {
+        previewPage();
+        queueRefresh(0);
+      }
+    });
+    els.emojiSearch.addEventListener('input', function () {
+      emojiQuery = els.emojiSearch.value;
+      paintEmojiTabs();
+      renderEmojiGrid();
+    });
+    els.emojiSearch.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') event.preventDefault();
     });
     els.placeQr.addEventListener('click', usePlaceForQr);
 

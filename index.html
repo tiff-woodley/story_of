@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=3">
+  <link rel="stylesheet" href="styles.css?v=4">
 </head>
 <body>
   <div class="print-root" id="print-root" aria-hidden="true">
@@ -68,7 +68,13 @@
           <div id="page-fields" hidden>
             <p class="field-help" id="page-help">Black on white, so the Marklife can print it. Stick it on the page with the card and the photos.</p>
             <p class="field-label group-label">Emoji</p>
-            <div class="mark-grid" id="mark-grid" role="group" aria-label="Emoji"></div>
+            <div class="emoji-picker" id="emoji-picker">
+              <div class="emoji-tabs" id="emoji-tabs" role="tablist" aria-label="Emoji categories"></div>
+              <input class="text-input emoji-search" id="emoji-search" type="text" maxlength="40" autocomplete="off" placeholder="Search emoji" aria-label="Search emoji">
+              <div class="emoji-tones" id="emoji-tones" hidden></div>
+              <div class="emoji-grid" id="emoji-grid" role="listbox" aria-label="Emoji"></div>
+            </div>
+            <p class="field-help">Pick one. It prints in black, so the Marklife can print it.</p>
             <p class="field-label group-label">Words</p>
             <div class="note-grid" id="note-grid" role="group" aria-label="Words"></div>
             <div class="field" id="hearts-field" hidden>
@@ -87,7 +93,7 @@
                   <input class="text-input" id="place-query" type="text" maxlength="300" autocomplete="off" placeholder="Address, coordinates, or a maps link" aria-describedby="place-status">
                   <button class="btn" id="place-find" type="button">Find</button>
                 </div>
-                <p class="field-help" id="place-status">Search, paste a maps link, tap the map, or use where you are. OpenStreetMap looks it up. The sticker is still made here.</p>
+                <p class="field-help" id="place-status">Search, paste a maps link, tap the map, or use where you are. The sticker is still made in this browser.</p>
               </div>
               <div class="place-actions">
                 <button class="btn" id="place-here" type="button">Where I am</button>
@@ -96,6 +102,10 @@
               <div class="field">
                 <label class="field-label" for="place-address">Address</label>
                 <input class="text-input" id="place-address" type="text" maxlength="120" autocomplete="off" placeholder="Prints under the name">
+                <label class="check" for="place-coords">
+                  <input type="checkbox" id="place-coords" checked>
+                  <span>Print the coordinates on the sticker</span>
+                </label>
                 <p class="place-meta" id="place-meta" hidden></p>
               </div>
               <button class="btn place-qr" id="place-qr" type="button" hidden>Use this place for the QR code</button>
@@ -129,6 +139,7 @@
 
   <script src="vendor/qrcode.min.js"></script>
   <script src="vendor/leaflet/leaflet.js"></script>
-  <script src="app.js?v=17"></script>
+  <script src="emoji.js?v=1"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
