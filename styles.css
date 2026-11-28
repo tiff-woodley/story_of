@@ -42,8 +42,10 @@ button, input { font: inherit; color: inherit; }
 }
 
 .brand-mark {
-  width: 78px;
+  display: block;
+  width: 86px;
   height: auto;
+  margin: 28px auto 0;
 }
 
 .brand-logo {
