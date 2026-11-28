@@ -56,7 +56,7 @@ button, input { font: inherit; color: inherit; }
 
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 480px);
   gap: 48px;
   align-items: start;
 }
@@ -112,6 +112,7 @@ header { margin-bottom: 26px; }
 .text-input::placeholder { color: #6f6458; }
 
 .text-input:focus-visible,
+.select:focus-visible,
 .btn:focus-visible,
 .check input:focus-visible {
   outline: 2px solid var(--stamp);
@@ -180,69 +181,40 @@ header { margin-bottom: 26px; }
   accent-color: var(--ink);
 }
 
-.size-field {
-  border: 0;
-  margin: 18px 0 0;
-  padding: 0;
-  min-inline-size: 0;
-}
-
-.segment {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+.select {
+  width: 100%;
+  appearance: none;
+  background-color: var(--card);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath fill='%231c1612' d='M1 1.2 6 6.2 11 1.2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 12px 8px;
   border: 1.5px solid var(--ink);
-}
-
-.segment label {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 9px 4px 10px;
+  border-radius: 0;
+  padding: 12px 40px 12px 14px;
+  font-size: 1.05rem;
   cursor: pointer;
-  text-align: center;
 }
 
-.segment label + label { border-left: 1.5px solid var(--ink); }
-
-.segment input {
-  position: absolute;
-  opacity: 0;
-  width: 1px;
-  height: 1px;
-  margin: 0;
+.sheet {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-top: 14px;
+  min-height: 180px;
+  background: var(--desk);
+  padding: 28px 20px;
 }
 
-.segment .size-cm {
-  font-size: 0.92rem;
-  font-weight: 600;
-  letter-spacing: 0;
-  line-height: 1.1;
+.sticker-face {
+  display: block;
+  max-width: 100%;
+  background: #fff;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(28, 22, 18, 0.4);
 }
 
-.segment small {
-  color: var(--muted);
-  font-size: 0.62rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.segment label:hover:not(.is-selected) { background: rgba(28, 22, 18, 0.05); }
-
-.segment label.is-selected {
-  background: var(--ink);
-  color: white;
-}
-
-.segment label.is-selected small { color: rgba(255, 255, 255, 0.78); }
-
-.segment label:focus-within {
-  outline: 2px solid var(--stamp);
-  outline-offset: -2px;
-  z-index: 1;
-}
+.sticker-face.is-round { border-radius: 50%; }
 
 .actions {
   display: flex;
@@ -301,34 +273,9 @@ header { margin-bottom: 26px; }
 
 .preview { position: sticky; top: 24px; }
 
-.preview .field-label { margin-bottom: 10px; }
+.preview .field-label { margin-bottom: 8px; }
 
-.mat {
-  background: var(--desk);
-  padding: 26px 26px 22px;
-}
-
-.stage-empty {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  aspect-ratio: 1 / 1.26;
-  padding: 28px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1.5px dashed var(--ink);
-  box-shadow: 8px 8px 0 var(--ink);
-  color: var(--muted);
-  text-align: center;
-  line-height: 1.4;
-}
-
-#card {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: white;
-  box-shadow: 8px 8px 0 var(--ink), 0 0 0 1.5px var(--ink);
-}
+.preview .field-help { margin-bottom: 12px; }
 
 .size-note {
   margin-top: 14px;
@@ -349,17 +296,14 @@ header { margin-bottom: 26px; }
 
 @media (max-width: 600px) {
   .app { padding: 24px 16px 48px; }
-  .mat { padding: 16px 16px 14px; }
-  .segment label { padding: 8px 2px 9px; }
-  .segment .size-cm { font-size: 0.82rem; }
-  .segment small { letter-spacing: 0.04em; }
+  .sheet { padding: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .btn:active:not(:disabled) { transform: none; }
 }
 
-@page { margin: 1.2cm; }
+@page { margin: 0; }
 
 @media print {
   body { border-top: 0; background: white; }

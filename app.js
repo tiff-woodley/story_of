@@ -1,16 +1,19 @@
 'use strict';
 
 (function () {
-  var DPI = 300;
-  var CARD_RATIO = 1.26;
+  var THERMAL_DPI = 203;
   var QUIET = 4;
-  var SIZES = {
-    cm2: { cm: 2, file: '2cm', note: '2 cm' },
-    cm3: { cm: 3, file: '3cm', note: '3 cm' },
-    cm4: { cm: 4, file: '4cm', note: '4 cm' },
-    card: { cm: 10, file: '10cm', note: '10 cm' },
-    page: { cm: 18, file: '18cm', note: '18 cm' }
-  };
+  var STICKERS = [
+    { id: '15x30', name: '15 × 30 mm', file: '15x30', widthMm: 15, heightMm: 30, shape: 'rect', group: '15 mm tape' },
+    { id: '15x50', name: '15 × 50 mm', file: '15x50', widthMm: 15, heightMm: 50, shape: 'rect', group: '15 mm tape' },
+    { id: '40x20', name: '40 × 20 mm', file: '40x20', widthMm: 40, heightMm: 20, shape: 'rect', group: '2 inch roll' },
+    { id: '40x30', name: '40 × 30 mm', file: '40x30', widthMm: 40, heightMm: 30, shape: 'rect', group: '2 inch roll' },
+    { id: '40round', name: '40 mm round', file: '40mm-round', widthMm: 40, heightMm: 40, shape: 'round', group: '2 inch roll' },
+    { id: '40x60', name: '40 × 60 mm', file: '40x60', widthMm: 40, heightMm: 60, shape: 'rect', group: '2 inch roll' },
+    { id: '50x30', name: '50 × 30 mm', file: '50x30', widthMm: 50, heightMm: 30, shape: 'rect', group: '2 inch roll' },
+    { id: '50x50', name: '50 × 50 mm', file: '50x50', widthMm: 50, heightMm: 50, shape: 'rect', group: '2 inch roll' },
+    { id: '50x80', name: '50 × 80 mm', file: '50x80', widthMm: 50, heightMm: 80, shape: 'rect', group: '2 inch roll' }
+  ];
   var DEFAULT_CAPTION = {
     instagram: 'Scan to view the post',
     facebook: 'Scan to view the post',
@@ -18,11 +21,11 @@
     other: 'Scan to open the link'
   };
   var CAPTION_HELP = {
-    empty: 'Optional. Printed under the code.',
-    instagram: 'Optional. Left blank, the card says “Scan to view the post.”',
-    facebook: 'Optional. Left blank, the card says “Scan to view the post.”',
-    drive: 'Optional. Left blank, the card says “Scan to open the file.”',
-    other: 'Optional. Left blank, the card says “Scan to open the link.”'
+    empty: 'Optional. A tall sticker prints this under the code.',
+    instagram: 'Optional. On a tall sticker, blank prints “Scan to view the post.”',
+    facebook: 'Optional. On a tall sticker, blank prints “Scan to view the post.”',
+    drive: 'Optional. On a tall sticker, blank prints “Scan to open the file.”',
+    other: 'Optional. On a tall sticker, blank prints “Scan to open the link.”'
   };
   var ACCESS = {
     empty: 'A public post, or a file shared so anyone with the link can open it, will work for everyone who scans.',
@@ -54,9 +57,10 @@
     print: document.getElementById('print'),
     warn: document.getElementById('warn'),
     status: document.getElementById('status'),
-    mat: document.getElementById('mat'),
-    stageEmpty: document.getElementById('stage-empty'),
-    card: document.getElementById('card'),
+    sticker: document.getElementById('sticker'),
+    face: document.getElementById('sticker-face'),
+    sheet: document.getElementById('sheet'),
+    sheetHint: document.getElementById('sheet-hint'),
     sizeNote: document.getElementById('size-note'),
     printImg: document.getElementById('print-img')
   };
@@ -71,19 +75,37 @@
   var inflight = null;
   var inflightKey = '';
   var fontsReady = null;
+  var selectedId = '50x50';
+
+  function stickerById(id) {
+    for (var i = 0; i < STICKERS.length; i++) {
+      if (STICKERS[i].id === id) return STICKERS[i];
+    }
+    return STICKERS[7];
+  }
 
   function selectedSize() {
-    var picked = document.querySelector('input[name="size"]:checked');
-    return picked ? picked.value : 'card';
+    return selectedId;
   }
 
   function syncSize() {
-    var size = selectedSize();
-    document.querySelectorAll('.segment label').forEach(function (label) {
-      var input = label.querySelector('input');
-      label.classList.toggle('is-selected', input.checked);
-    });
-    els.sizeNote.textContent = 'Prints at ' + SIZES[size].note + ' wide.';
+    var sticker = stickerById(selectedId);
+    if (els.sticker.value !== selectedId) els.sticker.value = selectedId;
+    els.face.classList.toggle('is-round', sticker.shape === 'round');
+    els.face.setAttribute('role', 'img');
+    els.face.setAttribute('aria-label', sticker.name + ' Marklife sticker');
+    els.sizeNote.textContent = sticker.name + ' sticker, at actual size for a Marklife printer.';
+    setPageSize(sticker);
+  }
+
+  function setPageSize(sticker) {
+    var node = document.getElementById('page-size');
+    if (!node) {
+      node = document.createElement('style');
+      node.id = 'page-size';
+      document.head.appendChild(node);
+    }
+    node.textContent = '@page { size: ' + sticker.widthMm + 'mm ' + sticker.heightMm + 'mm; margin: 0; }';
   }
 
   function setButtons(enabled) {
@@ -193,32 +215,72 @@
           return;
         }
         blob.arrayBuffer().then(function (buffer) {
-          resolve(new Blob([withDpi(new Uint8Array(buffer), DPI)], { type: 'image/png' }));
+          resolve(new Blob([withDpi(new Uint8Array(buffer), THERMAL_DPI)], { type: 'image/png' }));
         }).catch(reject);
       }, 'image/png');
     });
   }
 
-  function qrBox(cardPx) {
-    var pad = Math.round(cardPx * 0.08);
-    return { pad: pad, qrSize: cardPx - pad * 2 };
+  function stickerPixels(sticker) {
+    return {
+      width: Math.max(1, Math.round(sticker.widthMm / 25.4 * THERMAL_DPI)),
+      height: Math.max(1, Math.round(sticker.heightMm / 25.4 * THERMAL_DPI))
+    };
   }
 
-  function moduleMetrics(href, ec, cardPx) {
+  function contentBox(sticker, width, height) {
+    if (sticker.shape === 'round') {
+      var roundSide = Math.floor(Math.min(width, height) * 0.62);
+      return {
+        x: Math.floor((width - roundSide) / 2),
+        y: Math.floor((height - roundSide) / 2),
+        size: roundSide,
+        caption: false
+      };
+    }
+    var inset = Math.max(2, Math.round(1.4 / sticker.widthMm * width));
+    var innerW = width - inset * 2;
+    var innerH = height - inset * 2;
+    var captionNeed = Math.round(4.5 / sticker.widthMm * width);
+    if (sticker.widthMm >= 30 && innerH >= innerW + captionNeed) {
+      return {
+        x: inset,
+        y: inset,
+        size: innerW,
+        caption: true,
+        captionY: inset + innerW,
+        captionH: innerH - innerW
+      };
+    }
+    var side = Math.min(innerW, innerH);
+    return {
+      x: inset + Math.floor((innerW - side) / 2),
+      y: inset + Math.floor((innerH - side) / 2),
+      size: side,
+      caption: false
+    };
+  }
+
+  function qrPixelsFor(sticker) {
+    var px = stickerPixels(sticker);
+    return contentBox(sticker, px.width, px.height).size;
+  }
+
+  function moduleMetrics(href, ec, qrPx) {
     var qr = QRCode.create(href, { errorCorrectionLevel: ec });
     var count = qr.modules.size;
-    var scale = Math.floor(qrBox(cardPx).qrSize / (count + QUIET * 2));
+    var scale = Math.floor(qrPx / (count + QUIET * 2));
     if (scale < 1) throw new Error('too big');
     return { scale: scale, count: count };
   }
 
-  function chooseEc(href, cardPx) {
+  function chooseEc(href, qrPx) {
     var order = ['H', 'Q', 'M', 'L'];
     var best = null;
     order.forEach(function (ec) {
       if (best && best.scale >= 8) return;
       try {
-        var metrics = moduleMetrics(href, ec, cardPx);
+        var metrics = moduleMetrics(href, ec, qrPx);
         best = { ec: ec, scale: metrics.scale, count: metrics.count };
       } catch (err) {
         /* try the next error-correction level */
@@ -336,45 +398,32 @@
     ctx.fillText(upper, centerX, y);
   }
 
-  function renderCard(canvas, model, width) {
-    var height = Math.round(width * CARD_RATIO);
-    canvas.width = width;
-    canvas.height = height;
+  function renderSticker(canvas, model, sticker) {
+    var width = canvas.width;
+    var height = canvas.height;
     var ctx = canvas.getContext('2d');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, width, height);
-
-    var box = qrBox(width);
-    drawModules(ctx, model.href, model.ec, box.pad, box.pad, box.qrSize);
-
-    var maxText = width - box.pad * 2;
-    var fitted = fitCaption(ctx, model.caption, maxText, Math.round(width * 0.046));
-    var hostSize = Math.max(11, Math.round(width * 0.025));
-    var lineHeight = Math.round(fitted.size * 1.18);
-    var ruleGap = Math.round(width * 0.04);
-    var blockHeight = ruleGap + fitted.lines.length * lineHeight + Math.round(fitted.size * 0.55) + hostSize;
-    var textTop = box.pad + box.qrSize;
-    var textBottom = height - Math.round(width * 0.055);
-    var y = textTop + Math.max(Math.round(width * 0.035), (textBottom - textTop - blockHeight) / 2);
-
-    ctx.strokeStyle = '#141210';
-    ctx.lineWidth = Math.max(1, Math.round(width * 0.0025));
-    var ruleWidth = Math.round(width * 0.14);
-    ctx.beginPath();
-    ctx.moveTo((width - ruleWidth) / 2, y);
-    ctx.lineTo((width + ruleWidth) / 2, y);
-    ctx.stroke();
-
-    ctx.fillStyle = '#141210';
+    if (!model) return;
+    var box = contentBox(sticker, width, height);
+    if (box.size < 8) return;
+    drawModules(ctx, model.href, model.ec, box.x, box.y, box.size);
+    if (!box.caption) return;
+    var fontSize = Math.round(Math.min(box.captionH * 0.34, box.size * 0.1));
+    fontSize = Math.max(8, fontSize);
+    var centerX = box.x + box.size / 2;
+    ctx.fillStyle = '#000000';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '600 ' + fitted.size + 'px Fraunces, Georgia, serif';
-    var textY = y + Math.round(width * 0.02) + lineHeight / 2;
-    fitted.lines.forEach(function (line) {
-      ctx.fillText(line, width / 2, textY);
-      textY += lineHeight;
-    });
-    drawHost(ctx, model.hostLabel, width / 2, textY + Math.round(fitted.size * 0.2) + hostSize / 2, hostSize, maxText);
+    ctx.font = '600 ' + fontSize + 'px Fraunces, Georgia, serif';
+    var line = ellipsisToWidth(ctx, model.caption, box.size);
+    if (box.captionH > fontSize * 2.3) {
+      ctx.fillText(line, centerX, box.captionY + box.captionH * 0.36);
+      ctx.font = '500 ' + Math.max(7, Math.round(fontSize * 0.52)) + 'px Outfit, sans-serif';
+      ctx.fillText(ellipsisToWidth(ctx, model.hostLabel.toUpperCase(), box.size), centerX, box.captionY + box.captionH * 0.72);
+      return;
+    }
+    ctx.fillText(line, centerX, box.captionY + box.captionH / 2);
   }
 
   function renderQrOnly(canvas, model, width) {
@@ -523,8 +572,7 @@
     var parsed = parseInput(els.link.value);
     if (!parsed.ok) return parsed;
     var sizeKey = selectedSize();
-    var cardPx = pixelsFor(SIZES[sizeKey].cm);
-    var choice = chooseEc(parsed.href, cardPx);
+    var choice = chooseEc(parsed.href, qrPixelsFor(stickerById(sizeKey)));
     return {
       ok: true,
       model: {
@@ -553,8 +601,8 @@
   }
 
   function densityNote(scale) {
-    if (scale < 4) return 'At this print size the code is too fine to scan reliably. Choose a larger size.';
-    if (scale < 8) return 'The squares are small at this size. A larger print will scan more easily.';
+    if (scale < 4) return 'This sticker is too small to scan reliably. A 50 × 50 mm label is a safer print.';
+    if (scale < 8) return 'The squares are small on this sticker. A larger label will scan more easily.';
     return '';
   }
 
@@ -585,9 +633,7 @@
 
   function showEmpty() {
     clearFile();
-    els.card.hidden = true;
-    els.stageEmpty.hidden = false;
-    els.stageEmpty.textContent = 'Paste a link. The card to print shows up here.';
+    els.sheetHint.hidden = false;
     els.badge.hidden = true;
     els.resolved.hidden = true;
     els.clean.hidden = true;
@@ -597,13 +643,12 @@
     els.link.removeAttribute('aria-invalid');
     els.access.textContent = ACCESS.empty;
     els.captionHelp.textContent = CAPTION_HELP.empty;
+    paintPreview();
   }
 
   function showInvalid(message) {
     clearFile();
-    els.card.hidden = true;
-    els.stageEmpty.hidden = false;
-    els.stageEmpty.textContent = 'Fix the link to preview the code.';
+    els.sheetHint.hidden = false;
     els.badge.hidden = true;
     els.resolved.hidden = true;
     els.clean.hidden = true;
@@ -613,6 +658,7 @@
     els.link.setAttribute('aria-invalid', 'true');
     els.access.textContent = ACCESS.empty;
     els.captionHelp.textContent = CAPTION_HELP.empty;
+    paintPreview();
   }
 
   function showMeta(model) {
@@ -628,6 +674,7 @@
     els.clean.hidden = !model.hadTracking;
     els.access.textContent = ACCESS[model.kind];
     els.captionHelp.textContent = CAPTION_HELP[model.kind];
+    els.sheetHint.hidden = true;
     if (model.strippedPassword) {
       notes.push('The username and password in that link were left out. A printed code is a poor place for them.');
     }
@@ -637,53 +684,83 @@
     els.warn.textContent = notes.join(' ');
   }
 
-  function previewBitmapWidth() {
-    var styles = window.getComputedStyle(els.mat);
-    var horizontalPad = parseFloat(styles.paddingLeft) + parseFloat(styles.paddingRight);
-    var cssWidth = els.mat.clientWidth - horizontalPad;
-    if (!cssWidth || cssWidth < 0) cssWidth = 360;
+  function previewSize(sticker) {
+    var sheetWidth = els.sheet.clientWidth || 320;
+    var maxW = Math.max(140, sheetWidth - 48);
+    var maxH = 460;
+    var perMm = Math.min(maxW / sticker.widthMm, maxH / sticker.heightMm);
+    return {
+      cssW: Math.max(18, Math.round(sticker.widthMm * perMm)),
+      cssH: Math.max(18, Math.round(sticker.heightMm * perMm))
+    };
+  }
+
+  function paintPreview() {
+    var sticker = stickerById(selectedId);
+    var canvas = els.face;
+    var size = previewSize(sticker);
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    return Math.max(280, Math.round(cssWidth * dpr));
+    canvas.style.width = size.cssW + 'px';
+    canvas.style.height = size.cssH + 'px';
+    canvas.width = Math.round(size.cssW * dpr);
+    canvas.height = Math.round(size.cssH * dpr);
+    if (!current) {
+      renderSticker(canvas, null, sticker);
+      return;
+    }
+    var choice;
+    try {
+      choice = chooseEc(current.href, qrPixelsFor(sticker));
+    } catch (err) {
+      renderSticker(canvas, null, sticker);
+      return;
+    }
+    renderSticker(canvas, {
+      href: current.href,
+      ec: choice.ec,
+      caption: current.caption,
+      hostLabel: current.hostLabel
+    }, sticker);
   }
 
-  function pixelsFor(cm) {
-    return Math.round(cm / 2.54 * DPI);
-  }
-
-  function setPrintImage(blob, cm, model) {
+  function setPrintImage(blob, sticker, model) {
     if (printUrl) URL.revokeObjectURL(printUrl);
     printUrl = URL.createObjectURL(blob);
     els.printImg.src = printUrl;
-    els.printImg.style.width = cm + 'cm';
-    els.printImg.alt = 'Printable QR code for ' + model.hostLabel + '. ' + model.caption;
+    els.printImg.style.width = sticker.widthMm + 'mm';
+    els.printImg.style.height = sticker.heightMm + 'mm';
+    els.printImg.alt = 'Marklife ' + sticker.name + ' sticker for ' + model.hostLabel + '. ' + model.caption;
     document.body.classList.add('has-print');
+    setPageSize(sticker);
     return els.printImg.decode().catch(function () {});
   }
 
   function build(model) {
     var id = ++prepareId;
     var key = fileKey(model);
+    var sticker = stickerById(model.sizeKey);
     return loadFonts().then(function () {
       if (id !== prepareId) return null;
-      var px = pixelsFor(SIZES[model.sizeKey].cm);
+      var px = stickerPixels(sticker);
       var card = document.createElement('canvas');
       var qr = document.createElement('canvas');
-      renderCard(card, model, px);
-      renderQrOnly(qr, model, px);
+      card.width = px.width;
+      card.height = px.height;
+      renderSticker(card, model, sticker);
+      renderQrOnly(qr, model, contentBox(sticker, px.width, px.height).size);
       return Promise.all([toPngBlob(card), toPngBlob(qr)]);
     }).then(function (blobs) {
       if (!blobs || id !== prepareId) return null;
-      var size = SIZES[model.sizeKey];
       var next = {
         key: key,
         cardBlob: blobs[0],
         qrBlob: blobs[1],
-        cardName: 'print-qr-' + model.slug + '-' + size.file + '.png',
-        qrName: 'qr-' + model.slug + '-' + size.file + '.png',
-        cm: size.cm
+        cardName: 'marklife-' + sticker.file + '-' + model.slug + '.png',
+        qrName: 'qr-' + model.slug + '-' + sticker.file + '.png',
+        sticker: sticker
       };
       prepared = next;
-      return setPrintImage(blobs[0], size.cm, model).then(function () {
+      return setPrintImage(blobs[0], sticker, model).then(function () {
         return id === prepareId ? next : null;
       });
     });
@@ -729,14 +806,11 @@
     showMeta(model);
     return loadFonts().then(function () {
       if (id !== updateId) return null;
-      renderCard(els.card, model, previewBitmapWidth());
+      current = model;
+      paintPreview();
       return model;
     }).then(function (drawn) {
       if (!drawn || id !== updateId) return null;
-      current = model;
-      els.card.hidden = false;
-      els.stageEmpty.hidden = true;
-      els.card.setAttribute('aria-label', 'QR code for ' + model.hostLabel + '. ' + model.caption);
       if (prepared && prepared.key === fileKey(model)) {
         setButtons(true);
         return prepared;
@@ -852,12 +926,14 @@
 
   function init() {
     if (typeof QRCode === 'undefined' || typeof QRCode.create !== 'function') {
-      els.stageEmpty.textContent = 'The code generator didn’t load. Refresh the page.';
+      els.sheetHint.textContent = 'The code generator didn’t load. Refresh the page.';
       els.error.textContent = 'The code generator didn’t load. Refresh the page.';
       return;
     }
 
+    buildStickerMenu();
     syncSize();
+    paintPreview();
     setButtons(false);
 
     els.form.addEventListener('submit', function (event) {
@@ -898,24 +974,40 @@
       buttonsForInput();
       queueRefresh(0);
     });
-    document.querySelectorAll('input[name="size"]').forEach(function (input) {
-      input.addEventListener('change', function () {
-        syncSize();
-        if (!els.link.value.trim()) return;
-        buttonsForInput();
-        queueRefresh(0);
-      });
-    });
     window.addEventListener('resize', function () {
       clearTimeout(resizeTimer);
       resizeTimer = setTimeout(function () {
-        if (!current || els.card.hidden) return;
         try {
-          renderCard(els.card, current, previewBitmapWidth());
+          paintPreview();
         } catch (err) {
-          /* keep the previous preview */
+          /* keep the previous stickers */
         }
       }, 150);
+    });
+  }
+
+  function buildStickerMenu() {
+    var groups = ['15 mm tape', '2 inch roll'];
+    groups.forEach(function (title) {
+      var group = document.createElement('optgroup');
+      group.label = title;
+      STICKERS.forEach(function (sticker) {
+        if (sticker.group !== title) return;
+        var option = document.createElement('option');
+        option.value = sticker.id;
+        option.textContent = sticker.name;
+        if (sticker.id === selectedId) option.selected = true;
+        group.appendChild(option);
+      });
+      els.sticker.appendChild(group);
+    });
+    els.sticker.addEventListener('change', function () {
+      selectedId = els.sticker.value;
+      syncSize();
+      paintPreview();
+      if (!els.link.value.trim()) return;
+      buttonsForInput();
+      queueRefresh(0);
     });
   }
 
