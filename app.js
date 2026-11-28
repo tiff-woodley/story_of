@@ -126,6 +126,28 @@
     return fontsReady;
   }
 
+  var markImage = null;
+  var markReady = null;
+
+  function loadMark() {
+    if (!markReady) {
+      markReady = new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          markImage = img;
+          resolve(img);
+        };
+        img.onerror = function () { resolve(null); };
+        img.src = 'brand/mark.png';
+      });
+    }
+    return markReady;
+  }
+
+  function loadAssets() {
+    return Promise.all([loadFonts(), loadMark()]);
+  }
+
   function readUint32(bytes, offset) {
     return bytes[offset] * 16777216 + (bytes[offset + 1] << 16) + (bytes[offset + 2] << 8) + bytes[offset + 3];
   }
@@ -290,6 +312,67 @@
     return best;
   }
 
+  function fillRoundRect(ctx, x, y, w, h, radius) {
+    var r = Math.min(radius, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function inFinder(row, col, count) {
+    if (row < 7 && col < 7) return true;
+    if (row < 7 && col >= count - 7) return true;
+    if (row >= count - 7 && col < 7) return true;
+    return false;
+  }
+
+  function drawFinder(ctx, x, y, scale) {
+    var radius = Math.max(1, scale * 0.85);
+    ctx.fillStyle = '#000000';
+    fillRoundRect(ctx, x, y, 7 * scale, 7 * scale, radius);
+    ctx.fillStyle = '#ffffff';
+    fillRoundRect(ctx, x + scale, y + scale, 5 * scale, 5 * scale, radius * 0.65);
+    ctx.fillStyle = '#000000';
+    fillRoundRect(ctx, x + scale * 2, y + scale * 2, 3 * scale, 3 * scale, radius * 0.45);
+  }
+
+  function logoPad(count, scale, ec) {
+    if (ec !== 'H' && ec !== 'Q') return 0;
+    var share = ec === 'H' ? 0.26 : 0.18;
+    var pad = Math.round(count * scale * share);
+    if (pad < 44) return 0;
+    return pad;
+  }
+
+  function underLogo(col, row, count, scale, pad) {
+    if (!pad) return false;
+    var half = pad / 2 + scale * 0.35;
+    var mid = count * scale / 2;
+    var cx = (col + 0.5) * scale;
+    var cy = (row + 0.5) * scale;
+    return Math.abs(cx - mid) < half && Math.abs(cy - mid) < half;
+  }
+
+  function drawLogo(ctx, cx, cy, pad) {
+    ctx.fillStyle = '#ffffff';
+    fillRoundRect(ctx, cx - pad / 2, cy - pad / 2, pad, pad, Math.max(4, pad * 0.14));
+    if (!markImage || !markImage.naturalWidth) return;
+    var inner = pad * 0.74;
+    var aspect = markImage.naturalWidth / markImage.naturalHeight;
+    var w = inner;
+    var h = inner / aspect;
+    if (h > inner * 0.72) {
+      h = inner * 0.72;
+      w = h * aspect;
+    }
+    ctx.drawImage(markImage, cx - w / 2, cy - h / 2, w, h);
+  }
+
   function drawModules(ctx, href, ec, x, y, size) {
     var qr = QRCode.create(href, { errorCorrectionLevel: ec });
     var count = qr.modules.size;
@@ -298,15 +381,34 @@
     var drawn = scale * total;
     var originX = x + Math.floor((size - drawn) / 2);
     var originY = y + Math.floor((size - drawn) / 2);
+    var gridX = originX + QUIET * scale;
+    var gridY = originY + QUIET * scale;
+    var pad = logoPad(count, scale, ec);
+    var thin = scale >= 3;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y, size, size);
     ctx.fillStyle = '#000000';
+    if (thin) {
+      drawFinder(ctx, gridX, gridY, scale);
+      drawFinder(ctx, gridX + (count - 7) * scale, gridY, scale);
+      drawFinder(ctx, gridX, gridY + (count - 7) * scale, scale);
+    }
+    var dot = thin ? Math.max(1, Math.round(scale * 0.7)) : scale;
+    var inset = Math.floor((scale - dot) / 2);
+    var radius = thin ? Math.max(1, dot * 0.42) : 0;
     for (var row = 0; row < count; row++) {
       for (var col = 0; col < count; col++) {
-        if (qr.modules.get(row, col)) {
-          ctx.fillRect(originX + (col + QUIET) * scale, originY + (row + QUIET) * scale, scale, scale);
-        }
+        if (!qr.modules.get(row, col)) continue;
+        if (thin && inFinder(row, col, count)) continue;
+        if (underLogo(col, row, count, scale, pad)) continue;
+        var cellX = gridX + col * scale + inset;
+        var cellY = gridY + row * scale + inset;
+        if (radius) fillRoundRect(ctx, cellX, cellY, dot, dot, radius);
+        else ctx.fillRect(cellX, cellY, dot, dot);
       }
+    }
+    if (pad) {
+      drawLogo(ctx, gridX + count * scale / 2, gridY + count * scale / 2, pad);
     }
   }
 
@@ -739,7 +841,7 @@
     var id = ++prepareId;
     var key = fileKey(model);
     var sticker = stickerById(model.sizeKey);
-    return loadFonts().then(function () {
+    return loadAssets().then(function () {
       if (id !== prepareId) return null;
       var px = stickerPixels(sticker);
       var card = document.createElement('canvas');
@@ -804,7 +906,7 @@
 
     var model = read.model;
     showMeta(model);
-    return loadFonts().then(function () {
+    return loadAssets().then(function () {
       if (id !== updateId) return null;
       current = model;
       paintPreview();
