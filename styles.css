@@ -275,7 +275,11 @@ header { margin-bottom: 26px; }
 
 .status { margin-top: 10px; }
 
-.preview { position: sticky; top: 24px; }
+.preview {
+  position: sticky;
+  top: 48px;
+  margin-top: 120px;
+}
 
 .preview .field-label { margin-bottom: 8px; }
 
@@ -295,7 +299,10 @@ header { margin-bottom: 26px; }
 
 @media (max-width: 880px) {
   .layout { grid-template-columns: 1fr; gap: 32px; }
-  .preview { position: static; }
+  .preview {
+    position: static;
+    margin-top: 0;
+  }
 }
 
 @media (max-width: 600px) {
