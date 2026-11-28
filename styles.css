@@ -128,6 +128,10 @@ header { margin-bottom: 26px; }
 .text-input:focus-visible,
 .select:focus-visible,
 .btn:focus-visible,
+.mode:focus-visible,
+.mark-btn:focus-visible,
+.note-btn:focus-visible,
+.heart-btn:focus-visible,
 .check input:focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
@@ -222,6 +226,127 @@ header { margin-bottom: 26px; }
 }
 
 .sticker-face.is-round { border-radius: 50%; }
+
+.modes {
+  display: flex;
+  gap: 8px;
+}
+
+.mode {
+  flex: 1;
+  appearance: none;
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  padding: 10px 12px;
+  font-weight: 600;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.mode.is-on {
+  background: var(--ink);
+  color: white;
+}
+
+.mode:hover:not(.is-on),
+.mark-btn:hover,
+.note-btn:hover,
+.heart-btn:hover:not(.is-on) {
+  background: var(--desk);
+}
+
+.group-label { margin-top: 16px; }
+
+#page-fields .field-help:first-child {
+  margin-top: 14px;
+  margin-bottom: 4px;
+}
+
+.mark-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mark-btn,
+.note-btn,
+.heart-btn {
+  appearance: none;
+  border: 1.5px solid var(--ink);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.mark-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  padding: 7px;
+}
+
+.mark-btn canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mark-btn.is-on,
+.note-btn.is-on {
+  background: var(--desk);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+
+.note-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.note-btn {
+  min-height: 48px;
+  padding: 8px 10px;
+  font-weight: 600;
+  font-size: 1.05rem;
+}
+
+.note-btn.is-phrase { font-style: italic; }
+
+.heart-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.heart-btn {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+
+.heart-btn svg {
+  width: 22px;
+  height: 20px;
+  display: block;
+}
+
+.heart-btn svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linejoin: round;
+}
+
+.heart-btn.is-on {
+  background: var(--ink);
+  color: white;
+}
+
+.heart-btn.is-on svg path { fill: currentColor; }
 
 .actions {
   display: flex;

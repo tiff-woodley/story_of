@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Paste a Facebook, Instagram, or Google Drive link and download a QR code you can print.">
+  <meta name="description" content="Print a QR code for the photos, or a sticker for the date book page: a heart, a comment, the date, the place.">
   <meta name="theme-color" content="#ccc1b9">
-  <title>The Story of · Print a QR code</title>
+  <title>The Story of · Stickers for the date book</title>
   <link rel="icon" href="brand/favicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles.css?v=2">
 </head>
 <body>
   <div class="print-root" id="print-root" aria-hidden="true">
     <img id="print-img" alt="">
   </div>
 
-  <a class="skip" href="#link">Skip to the link</a>
+  <a class="skip" href="#maker">Skip to the form</a>
 
   <main class="app">
     <div class="layout">
@@ -26,9 +26,9 @@
           <div class="brand">
             <img class="brand-logo" src="brand/logo.png" alt="The Story of" width="641" height="443">
           </div>
-          <p class="eyebrow">Facebook · Instagram · Google Drive</p>
-          <h1>Print a QR code.</h1>
-          <p class="lede">Paste a Facebook post, an Instagram post, or a Google Drive link. Choose the Marklife sticker in the printer, then download or print it.</p>
+          <p class="eyebrow">The date book</p>
+          <h1>Print a sticker.</h1>
+          <p class="lede">Each date has a page. Print a QR code for the photos and the story, or a sticker to put beside the card: a heart, a comment, the date, the place.</p>
         </header>
 
         <noscript>
@@ -36,6 +36,12 @@
         </noscript>
 
         <form id="maker" autocomplete="off" novalidate>
+          <div class="modes" role="group" aria-label="What to print">
+            <button class="mode is-on" id="mode-qr" type="button" aria-pressed="true">QR code</button>
+            <button class="mode" id="mode-page" type="button" aria-pressed="false">For the page</button>
+          </div>
+
+          <div id="qr-fields">
           <div class="field">
             <label class="field-label" for="link">Link</label>
             <input class="text-input" id="link" name="link" type="text" inputmode="url" spellcheck="false" autocapitalize="off" autocorrect="off" maxlength="2000" placeholder="https://www.instagram.com/p/…" aria-describedby="access" aria-errormessage="error" required>
@@ -55,6 +61,24 @@
             <label class="field-label" for="caption">Caption</label>
             <input class="text-input" id="caption" name="caption" type="text" maxlength="80" placeholder="Recital night" aria-describedby="caption-help">
             <p class="field-help" id="caption-help">Optional. A tall sticker prints this under the code.</p>
+          </div>
+          </div>
+
+          <div id="page-fields" hidden>
+            <p class="field-help" id="page-help">Black on white, so the Marklife can print it. Stick it on the page with the card and the photos.</p>
+            <p class="field-label group-label">Emoji</p>
+            <div class="mark-grid" id="mark-grid" role="group" aria-label="Emoji"></div>
+            <p class="field-label group-label">Words</p>
+            <div class="note-grid" id="note-grid" role="group" aria-label="Words"></div>
+            <div class="field" id="hearts-field" hidden>
+              <p class="field-label" id="hearts-label">Hearts</p>
+              <div class="heart-row" id="heart-row" role="group" aria-labelledby="hearts-label"></div>
+            </div>
+            <div class="field" id="words-field" hidden>
+              <label class="field-label" for="words" id="words-label">Comment</label>
+              <input class="text-input" id="words" name="words" type="text" maxlength="80" autocomplete="off" placeholder="Best night">
+              <p class="field-help" id="words-help">A short note for this date. It prints on the sticker.</p>
+            </div>
           </div>
 
           <div class="actions">
@@ -79,10 +103,10 @@
       </aside>
     </div>
 
-    <p class="footer">The link is encoded in this browser. Nothing is uploaded.</p>
+    <p class="footer">Printed in this browser. Nothing is uploaded.</p>
   </main>
 
   <script src="vendor/qrcode.min.js"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>

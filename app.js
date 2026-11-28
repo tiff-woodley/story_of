@@ -62,7 +62,19 @@
     sheet: document.getElementById('sheet'),
     sheetHint: document.getElementById('sheet-hint'),
     sizeNote: document.getElementById('size-note'),
-    printImg: document.getElementById('print-img')
+    printImg: document.getElementById('print-img'),
+    modeQr: document.getElementById('mode-qr'),
+    modePage: document.getElementById('mode-page'),
+    qrFields: document.getElementById('qr-fields'),
+    pageFields: document.getElementById('page-fields'),
+    markGrid: document.getElementById('mark-grid'),
+    noteGrid: document.getElementById('note-grid'),
+    wordsField: document.getElementById('words-field'),
+    wordsLabel: document.getElementById('words-label'),
+    words: document.getElementById('words'),
+    wordsHelp: document.getElementById('words-help'),
+    heartsField: document.getElementById('hearts-field'),
+    heartRow: document.getElementById('heart-row')
   };
 
   var current = null;
@@ -76,6 +88,15 @@
   var inflightKey = '';
   var fontsReady = null;
   var selectedId = '50x50';
+  var mode = 'qr';
+  var selectedDesign = 'heart';
+  var heartCount = 5;
+  var drafts = {
+    comment: 'Best night',
+    date: todayLabel(),
+    place: 'The little bar',
+    felt: ''
+  };
 
   function stickerById(id) {
     for (var i = 0; i < STICKERS.length; i++) {
@@ -93,7 +114,9 @@
     if (els.sticker.value !== selectedId) els.sticker.value = selectedId;
     els.face.classList.toggle('is-round', sticker.shape === 'round');
     els.face.setAttribute('role', 'img');
-    els.face.setAttribute('aria-label', sticker.name + ' Marklife sticker');
+    var faceName = sticker.name + ' Marklife sticker';
+    if (mode === 'page') faceName = designById(selectedDesign).name + ' on a ' + sticker.name + ' sticker';
+    els.face.setAttribute('aria-label', faceName);
     els.sizeNote.textContent = sticker.name + ' sticker, at actual size for a Marklife printer.';
     setPageSize(sticker);
   }
@@ -110,14 +133,16 @@
 
   function setButtons(enabled) {
     els.download.disabled = !enabled;
-    els.qrOnly.disabled = !enabled;
     els.print.disabled = !enabled;
+    els.qrOnly.hidden = mode === 'page';
+    els.qrOnly.disabled = mode === 'page' || !enabled;
   }
 
   function loadFonts() {
     if (!fontsReady) {
       fontsReady = Promise.all([
         document.fonts.load('600 48px "Crimson Text"'),
+        document.fonts.load('italic 600 64px "Crimson Text"'),
         document.fonts.load('400 16px "Crimson Text"')
       ]).then(function () {
         return document.fonts.ready;
@@ -531,6 +556,655 @@
     drawModules(ctx, model.href, model.ec, 0, 0, width);
   }
 
+  var DESIGNS = [
+    { id: 'heart', name: 'Heart', group: 'mark', icon: 'heart' },
+    { id: 'smile', name: 'Smile', group: 'mark', icon: 'smile' },
+    { id: 'laugh', name: 'Laugh', group: 'mark', icon: 'laugh' },
+    { id: 'star', name: 'Star', group: 'mark', icon: 'star' },
+    { id: 'spark', name: 'Spark', group: 'mark', icon: 'spark' },
+    { id: 'camera', name: 'Camera', group: 'mark', icon: 'camera' },
+    { id: 'coffee', name: 'Coffee', group: 'mark', icon: 'coffee' },
+    { id: 'moon', name: 'Moon', group: 'mark', icon: 'moon' },
+    { id: 'song', name: 'Song', group: 'mark', icon: 'song' },
+    { id: 'kiss', name: 'A kiss', group: 'mark', icon: 'kiss' },
+    { id: 'comment', name: 'A comment', group: 'note', field: 'comment', label: 'Comment', help: 'A short note for this date. It prints on the sticker.', placeholder: 'Best night' },
+    { id: 'date', name: 'The date', group: 'note', field: 'date', label: 'Date', help: 'How the date should read. 14 February, or Date 4.', placeholder: '14 February', kicker: 'the date' },
+    { id: 'place', name: 'The place', group: 'note', field: 'place', label: 'Place', help: 'Where you were.', placeholder: 'The little bar', kicker: 'the place' },
+    { id: 'felt', name: 'How it felt', group: 'note', field: 'felt', hearts: true, label: 'Words', help: 'Optional. A few words under the hearts.', placeholder: 'Still laughing', kicker: 'how it felt' },
+    { id: 'ours', name: 'Our story', group: 'note', preset: 'our story' },
+    { id: 'tonight', name: 'Date night', group: 'note', preset: 'date night' },
+    { id: 'remember', name: 'Remember this', group: 'note', preset: 'remember this' },
+    { id: 'here', name: 'We were here', group: 'note', preset: 'we were here' }
+  ];
+
+  var HEART_SVG = '<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 19.2C7 15.4 2.2 12.1 2.2 7.8 2.2 5 4.4 3 7 3c1.6 0 2.9.8 3.8 2.1C11.7 3.8 13 3 14.6 3c2.6 0 4.8 2 4.8 4.8 0 4.3-4.8 7.6-7.4 11.4z"/></svg>';
+
+  function todayLabel() {
+    var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+    var now = new Date();
+    return now.getDate() + ' ' + months[now.getMonth()];
+  }
+
+  function designById(id) {
+    for (var i = 0; i < DESIGNS.length; i++) {
+      if (DESIGNS[i].id === id) return DESIGNS[i];
+    }
+    return DESIGNS[0];
+  }
+
+  function stripPictographs(text) {
+    var raw = String(text || '');
+    try {
+      return raw.replace(/\p{Extended_Pictographic}/gu, '').replace(/[\u200d\ufe0f]/g, '').replace(/\s{2,}/g, ' ').trim();
+    } catch (err) {
+      return raw.trim();
+    }
+  }
+
+  function pageModel() {
+    var design = designById(selectedDesign);
+    var raw = design.field ? drafts[design.field] : (design.preset || '');
+    return {
+      mode: 'page',
+      designId: design.id,
+      designName: design.name,
+      words: stripPictographs(raw),
+      rawWords: String(raw || '').trim(),
+      hearts: design.hearts ? heartCount : 0,
+      kicker: design.kicker || '',
+      ruled: !!design.preset,
+      icon: design.icon || '',
+      slug: design.id,
+      sizeKey: selectedSize()
+    };
+  }
+
+  function pageWarning(sticker, model) {
+    var notes = [];
+    if (model.rawWords && !model.words) {
+      notes.push('Picture emoji won’t print clearly. Choose a mark above, or write the note in words.');
+    }
+    if (model.words && model.words.length > 22 && sticker.widthMm < 30) {
+      notes.push('A wider sticker fits a longer note.');
+    } else if (model.words && model.words.length > 36 && sticker.heightMm < 40 && !model.icon) {
+      notes.push('A taller sticker fits the rest of this note.');
+    }
+    if (model.hearts && model.words && sticker.heightMm < 36) {
+      notes.push('A taller sticker fits the words under the hearts.');
+    }
+    return notes.join(' ');
+  }
+
+  function strokeRoundRect(ctx, x, y, w, h, radius) {
+    var r = Math.min(radius, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  function heartPath(ctx, r) {
+    ctx.beginPath();
+    ctx.moveTo(0, r * 0.72);
+    ctx.bezierCurveTo(-r * 0.15, r * 0.28, -r, r * 0.12, -r, -r * 0.28);
+    ctx.bezierCurveTo(-r, -r * 0.78, -r * 0.42, -r, 0, -r * 0.52);
+    ctx.bezierCurveTo(r * 0.42, -r, r, -r * 0.78, r, -r * 0.28);
+    ctx.bezierCurveTo(r, r * 0.12, r * 0.15, r * 0.28, 0, r * 0.72);
+    ctx.closePath();
+  }
+
+  function starPath(ctx, r, points, inner) {
+    ctx.beginPath();
+    for (var i = 0; i < points * 2; i++) {
+      var ang = -Math.PI / 2 + i * Math.PI / points;
+      var dist = i % 2 ? r * inner : r;
+      var x = Math.cos(ang) * dist;
+      var y = Math.sin(ang) * dist;
+      if (i) ctx.lineTo(x, y);
+      else ctx.moveTo(x, y);
+    }
+    ctx.closePath();
+  }
+
+  var ICONS = {
+    heart: function (ctx, r) {
+      heartPath(ctx, r);
+      ctx.fill();
+    },
+    heartOutline: function (ctx, r) {
+      heartPath(ctx, r);
+      ctx.stroke();
+    },
+    smile: function (ctx, r) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+      var eye = Math.max(ctx.lineWidth * 0.42, r * 0.07);
+      ctx.beginPath();
+      ctx.arc(-r * 0.32, -r * 0.16, eye, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(r * 0.32, -r * 0.16, eye, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, r * 0.08, r * 0.5, 0.16 * Math.PI, 0.84 * Math.PI);
+      ctx.stroke();
+    },
+    laugh: function (ctx, r) {
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(-r * 0.34, -r * 0.02, r * 0.2, 1.12 * Math.PI, 1.88 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(r * 0.34, -r * 0.02, r * 0.2, 1.12 * Math.PI, 1.88 * Math.PI);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, r * 0.05, r * 0.52, 0.12 * Math.PI, 0.88 * Math.PI);
+      ctx.stroke();
+    },
+    star: function (ctx, r) {
+      starPath(ctx, r, 5, 0.46);
+      ctx.fill();
+    },
+    spark: function (ctx, r) {
+      starPath(ctx, r, 4, 0.28);
+      ctx.fill();
+    },
+    camera: function (ctx, r) {
+      var bw = r * 1.7;
+      var bh = r * 1.12;
+      var x = -bw / 2;
+      var y = -bh / 2 + r * 0.16;
+      strokeRoundRect(ctx, x, y, bw, bh, r * 0.16);
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.28, y);
+      ctx.lineTo(-r * 0.08, y - r * 0.28);
+      ctx.lineTo(r * 0.42, y - r * 0.28);
+      ctx.lineTo(r * 0.58, y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, y + bh * 0.54, r * 0.32, 0, Math.PI * 2);
+      ctx.stroke();
+    },
+    coffee: function (ctx, r) {
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.62, -r * 0.2);
+      ctx.lineTo(-r * 0.4, r * 0.48);
+      ctx.quadraticCurveTo(0, r * 0.82, r * 0.4, r * 0.48);
+      ctx.lineTo(r * 0.62, -r * 0.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.66, -r * 0.2);
+      ctx.lineTo(r * 0.66, -r * 0.2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(r * 0.62, r * 0.08, r * 0.28, -0.7, 0.85);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.24, -r * 0.38);
+      ctx.quadraticCurveTo(-r * 0.02, -r * 0.62, -r * 0.24, -r * 0.86);
+      ctx.moveTo(r * 0.12, -r * 0.38);
+      ctx.quadraticCurveTo(r * 0.34, -r * 0.62, r * 0.12, -r * 0.86);
+      ctx.stroke();
+    },
+    moon: function (ctx, r) {
+      ctx.beginPath();
+      ctx.arc(-r * 0.06, r * 0.02, r * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(r * 0.32, -r * 0.12, r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+    },
+    song: function (ctx, r) {
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.28, r * 0.42, r * 0.36, r * 0.26, -0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(r * 0.02, r * 0.22);
+      ctx.lineTo(r * 0.02, -r * 0.78);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(r * 0.02, -r * 0.78);
+      ctx.bezierCurveTo(r * 0.62, -r * 0.78, r * 0.92, -r * 0.32, r * 0.48, -r * 0.05);
+      ctx.stroke();
+    },
+    kiss: function (ctx, r) {
+      ctx.font = 'italic 600 ' + Math.round(r * 1.75) + 'px "Crimson Text", Georgia, serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('x', 0, r * 0.08);
+    }
+  };
+
+  function withIcon(ctx, box, draw, weight) {
+    if (!draw) return;
+    var side = Math.min(box.w, box.h);
+    if (side < 4) return;
+    ctx.save();
+    ctx.translate(box.x + box.w / 2, box.y + box.h / 2);
+    ctx.lineWidth = Math.max(1.6, side * (weight || 0.07));
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#000000';
+    ctx.fillStyle = '#000000';
+    draw(ctx, side * 0.4);
+    ctx.restore();
+  }
+
+  function pageMetrics(sticker, w, h) {
+    if (sticker.shape === 'round') {
+      var d = Math.min(w, h);
+      var side = d * 0.64;
+      return {
+        round: true,
+        cx: w / 2,
+        cy: h / 2,
+        radius: d / 2 - Math.max(2, d * 0.025),
+        content: { x: (w - side) / 2, y: (h - side) / 2, w: side, h: side }
+      };
+    }
+    var inset = Math.max(4, Math.round(w / sticker.widthMm * 1.7));
+    var frame = { x: inset, y: inset, w: w - inset * 2, h: h - inset * 2 };
+    var pad = Math.max(4, Math.round(Math.min(frame.w, frame.h) * (sticker.widthMm < 22 ? 0.05 : 0.07)));
+    return {
+      round: false,
+      frame: frame,
+      radius: Math.min(frame.w, frame.h) * (sticker.widthMm < 22 ? 0.04 : 0.08),
+      content: {
+        x: frame.x + pad,
+        y: frame.y + pad,
+        w: Math.max(4, frame.w - pad * 2),
+        h: Math.max(4, frame.h - pad * 2)
+      }
+    };
+  }
+
+  function wrapCurrent(ctx, text, maxWidth) {
+    var words = String(text || '').trim().split(/\s+/);
+    if (!words.length || !words[0]) return [];
+    var lines = [];
+    var current = '';
+    words.forEach(function (word) {
+      var trial = current ? current + ' ' + word : word;
+      if (ctx.measureText(trial).width <= maxWidth) {
+        current = trial;
+        return;
+      }
+      if (current) lines.push(current);
+      current = word;
+    });
+    if (current) lines.push(current);
+    return lines;
+  }
+
+  function maxLinesFor(box) {
+    var ratio = box.h / Math.max(1, box.w);
+    if (ratio < 0.42) return 1;
+    if (ratio < 0.75) return 2;
+    if (ratio < 1.15) return 3;
+    return 4;
+  }
+
+  function layoutText(ctx, text, maxWidth, maxHeight, italic, maxLines) {
+    var clean = String(text || '').trim();
+    if (!clean) return { lines: [], size: 0 };
+    var size = Math.floor(Math.min(maxHeight * 0.72, maxWidth * 0.2));
+    if (size > 86) size = 86;
+    if (size < 12) size = 12;
+    var lines = [];
+    var guard = 0;
+    var font = '';
+    while (guard < 22) {
+      font = (italic ? 'italic ' : '') + '600 ' + size + 'px "Crimson Text", Georgia, serif';
+      ctx.font = font;
+      lines = wrapCurrent(ctx, clean, maxWidth);
+      var tooMany = lines.length > maxLines;
+      var tooTall = lines.length * size * 1.16 > maxHeight;
+      var tooWide = false;
+      for (var i = 0; i < lines.length; i++) {
+        if (ctx.measureText(lines[i]).width > maxWidth) tooWide = true;
+      }
+      if (!tooMany && !tooTall && !tooWide) break;
+      if (size <= 9) break;
+      size -= Math.max(1, Math.round(size * 0.08));
+      guard += 1;
+    }
+    ctx.font = (italic ? 'italic ' : '') + '600 ' + size + 'px "Crimson Text", Georgia, serif';
+    if (lines.length > maxLines) {
+      lines = lines.slice(0, maxLines);
+      lines[maxLines - 1] = ellipsisToWidth(ctx, lines[maxLines - 1], maxWidth);
+    } else {
+      lines = lines.map(function (line) { return ellipsisToWidth(ctx, line, maxWidth); });
+    }
+    return { lines: lines, size: size };
+  }
+
+  function paintLaid(ctx, laid, cx, top, italic) {
+    var lineH = laid.size * 1.16;
+    ctx.fillStyle = '#000000';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = (italic ? 'italic ' : '') + '600 ' + laid.size + 'px "Crimson Text", Georgia, serif';
+    laid.lines.forEach(function (line, index) {
+      ctx.fillText(line, cx, top + lineH / 2 + index * lineH);
+    });
+    return laid.lines.length * lineH;
+  }
+
+  function drawTextBlock(ctx, text, box, italic) {
+    var laid = layoutText(ctx, text, box.w * 0.96, box.h * 0.96, italic, maxLinesFor(box));
+    if (!laid.lines.length) return;
+    var blockH = laid.lines.length * laid.size * 1.16;
+    paintLaid(ctx, laid, box.x + box.w / 2, box.y + (box.h - blockH) / 2, italic);
+  }
+
+  function drawKicker(ctx, text, centerX, y, size, maxWidth) {
+    var tracking = size * 0.16;
+    var upper = text.toUpperCase();
+    ctx.fillStyle = '#000000';
+    ctx.textBaseline = 'middle';
+    var guard = 0;
+    while (guard < 12) {
+      ctx.font = '400 ' + size + 'px "Crimson Text", Georgia, serif';
+      if (measureTracked(ctx, upper, tracking) <= maxWidth) break;
+      if (tracking > 0.6) tracking *= 0.7;
+      else size = Math.max(8, size - 1);
+      guard += 1;
+    }
+    fillTracked(ctx, upper, centerX, y, tracking);
+  }
+
+  function drawRule(ctx, cx, y, width) {
+    ctx.save();
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = Math.max(1.25, width * 0.04);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx - width / 2, y);
+    ctx.lineTo(cx + width / 2, y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawLabeled(ctx, kicker, text, box) {
+    if (!text) return;
+    if (box.h < box.w * 0.7) {
+      drawTextBlock(ctx, text, box, true);
+      return;
+    }
+    var laid = layoutText(ctx, text, box.w * 0.92, box.h * 0.62, true, 3);
+    if (!laid.lines.length) return;
+    var textH = laid.lines.length * laid.size * 1.16;
+    var kickerSize = Math.max(13, Math.min(laid.size * 0.42, box.h * 0.1));
+    var gap = Math.max(12, laid.size * 0.5);
+    var total = kickerSize + gap + textH;
+    var top = box.y + (box.h - total) / 2;
+    drawKicker(ctx, kicker, box.x + box.w / 2, top + kickerSize / 2, kickerSize, box.w * 0.9);
+    paintLaid(ctx, laid, box.x + box.w / 2, top + kickerSize + gap, true);
+  }
+
+  function drawPhrase(ctx, text, box) {
+    if (!text) return;
+    if (box.h < box.w * 0.85) {
+      drawTextBlock(ctx, text, box, true);
+      return;
+    }
+    var laid = layoutText(ctx, text, box.w * 0.9, box.h * 0.5, true, 3);
+    if (!laid.lines.length) return;
+    var textH = laid.lines.length * laid.size * 1.16;
+    var gap = Math.max(16, laid.size * 0.65);
+    var ruleW = Math.min(box.w * 0.22, laid.size * 1.7);
+    var total = textH + gap * 2;
+    var top = box.y + (box.h - total) / 2;
+    var cx = box.x + box.w / 2;
+    drawRule(ctx, cx, top, ruleW);
+    paintLaid(ctx, laid, cx, top + gap, true);
+    drawRule(ctx, cx, top + gap + textH + gap, ruleW);
+  }
+
+  function drawComment(ctx, text, box) {
+    if (!text) return;
+    var laid = layoutText(ctx, text, box.w * 0.9, box.h * 0.78, true, maxLinesFor(box));
+    if (!laid.lines.length) return;
+    var textH = laid.lines.length * laid.size * 1.16;
+    if (laid.lines.length > 2 || box.h < box.w * 0.85) {
+      paintLaid(ctx, laid, box.x + box.w / 2, box.y + (box.h - textH) / 2, true);
+      return;
+    }
+    var gap = Math.max(14, laid.size * 0.45);
+    var ruleW = Math.min(box.w * 0.18, laid.size * 1.4);
+    var total = gap + textH;
+    var top = box.y + (box.h - total) / 2;
+    var cx = box.x + box.w / 2;
+    drawRule(ctx, cx, top, ruleW);
+    paintLaid(ctx, laid, cx, top + gap, true);
+  }
+
+  function drawHeartSlots(ctx, box, count) {
+    var vertical = box.h > box.w * 1.15;
+    var n = 5;
+    var cellW = vertical ? box.w : box.w / n;
+    var cellH = vertical ? box.h / n : box.h;
+    var side = Math.min(cellW, cellH) * 0.78;
+    for (var i = 0; i < n; i++) {
+      var cx = vertical ? box.x + box.w / 2 : box.x + cellW * (i + 0.5);
+      var cy = vertical ? box.y + cellH * (i + 0.5) : box.y + box.h / 2;
+      var cell = { x: cx - side / 2, y: cy - side / 2, w: side, h: side };
+      if (i < count) withIcon(ctx, cell, ICONS.heart, 0.075);
+      else withIcon(ctx, cell, ICONS.heartOutline, 0.05);
+    }
+  }
+
+  function drawFelt(ctx, box, model) {
+    var count = Math.max(1, Math.min(5, model.hearts || 1));
+    var words = model.words;
+    var cramped = box.h < box.w * 0.7;
+    if (cramped) {
+      drawHeartSlots(ctx, box, count);
+      return;
+    }
+    var labelH = box.h * (words ? 0.2 : 0.22);
+    drawKicker(ctx, 'how it felt', box.x + box.w / 2, box.y + labelH * 0.42, Math.max(10, labelH * 0.4), box.w * 0.92);
+    if (!words) {
+      drawHeartSlots(ctx, { x: box.x, y: box.y + labelH, w: box.w, h: box.h - labelH }, count);
+      return;
+    }
+    var heartH = box.h * 0.4;
+    drawHeartSlots(ctx, { x: box.x, y: box.y + labelH, w: box.w, h: heartH }, count);
+    drawTextBlock(ctx, words, {
+      x: box.x,
+      y: box.y + labelH + heartH,
+      w: box.w,
+      h: box.h - labelH - heartH
+    }, true);
+  }
+
+  function renderPageSticker(canvas, model, sticker) {
+    var width = canvas.width;
+    var height = canvas.height;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+    if (!model) return;
+    var metrics = pageMetrics(sticker, width, height);
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = Math.max(1.5, width / sticker.widthMm * 0.32);
+    ctx.lineJoin = 'round';
+    if (metrics.round) {
+      ctx.beginPath();
+      ctx.arc(metrics.cx, metrics.cy, metrics.radius, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (metrics.frame) {
+      strokeRoundRect(ctx, metrics.frame.x, metrics.frame.y, metrics.frame.w, metrics.frame.h, metrics.radius);
+    }
+    var box = metrics.content;
+    if (model.icon && ICONS[model.icon]) {
+      withIcon(ctx, box, ICONS[model.icon], model.icon === 'kiss' ? 0.04 : 0.068);
+      return;
+    }
+    if (model.hearts) {
+      drawFelt(ctx, box, model);
+      return;
+    }
+    if (model.kicker) {
+      drawLabeled(ctx, model.kicker, model.words, box);
+      return;
+    }
+    if (model.ruled) drawPhrase(ctx, model.words, box);
+    else drawComment(ctx, model.words, box);
+  }
+
+  function renderCard(canvas, model, sticker) {
+    if (model && model.mode === 'page') renderPageSticker(canvas, model, sticker);
+    else renderSticker(canvas, model, sticker);
+  }
+
+  function showPage(model) {
+    els.error.textContent = '';
+    els.link.removeAttribute('aria-invalid');
+    els.badge.hidden = true;
+    els.resolved.hidden = true;
+    els.clean.hidden = true;
+    els.sheetHint.hidden = true;
+    var note = pageWarning(stickerById(model.sizeKey), model);
+    els.warn.hidden = !note;
+    els.warn.textContent = note;
+  }
+
+  function paintDesignButtons() {
+    var buttons = els.pageFields.querySelectorAll('[data-design]');
+    for (var i = 0; i < buttons.length; i++) {
+      var on = buttons[i].getAttribute('data-design') === selectedDesign;
+      buttons[i].classList.toggle('is-on', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function paintHeartButtons() {
+    var buttons = els.heartRow.children;
+    for (var i = 0; i < buttons.length; i++) {
+      var on = i < heartCount;
+      buttons[i].classList.toggle('is-on', on);
+      buttons[i].setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+  }
+
+  function syncPageFields() {
+    var design = designById(selectedDesign);
+    els.wordsField.hidden = !design.field;
+    els.heartsField.hidden = !design.hearts;
+    if (design.field) {
+      els.wordsLabel.textContent = design.label;
+      els.words.value = drafts[design.field];
+      els.words.placeholder = design.placeholder || '';
+      els.wordsHelp.textContent = design.help;
+    }
+    paintDesignButtons();
+    paintHeartButtons();
+  }
+
+  function previewPage() {
+    if (mode !== 'page') return;
+    current = pageModel();
+    syncSize();
+    paintPreview();
+    showPage(current);
+    setButtons(true);
+  }
+
+  function selectDesign(id) {
+    selectedDesign = id;
+    syncPageFields();
+    previewPage();
+    queueRefresh(0);
+  }
+
+  function setMode(next) {
+    if (mode === next) return;
+    mode = next;
+    var page = mode === 'page';
+    els.modeQr.classList.toggle('is-on', !page);
+    els.modePage.classList.toggle('is-on', page);
+    els.modeQr.setAttribute('aria-pressed', page ? 'false' : 'true');
+    els.modePage.setAttribute('aria-pressed', page ? 'true' : 'false');
+    els.qrFields.hidden = page;
+    els.pageFields.hidden = !page;
+    els.link.required = !page;
+    els.qrOnly.hidden = page;
+    syncSize();
+    if (page) {
+      syncPageFields();
+      previewPage();
+      refresh();
+      return;
+    }
+    if (!els.link.value.trim()) {
+      showEmpty();
+      return;
+    }
+    refresh();
+  }
+
+  function paintMarkCanvases() {
+    DESIGNS.forEach(function (design) {
+      if (!design._canvas || !ICONS[design.icon]) return;
+      var canvas = design._canvas;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      withIcon(ctx, { x: 10, y: 10, w: canvas.width - 20, h: canvas.height - 20 }, ICONS[design.icon], design.icon === 'kiss' ? 0.04 : 0.07);
+    });
+  }
+
+  function buildCatalog() {
+    DESIGNS.forEach(function (design) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = design.group === 'mark' ? 'mark-btn' : 'note-btn';
+      if (design.preset) button.classList.add('is-phrase');
+      button.setAttribute('data-design', design.id);
+      button.setAttribute('aria-pressed', 'false');
+      if (design.group === 'mark') {
+        button.setAttribute('aria-label', design.name);
+        button.title = design.name;
+        var canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 128;
+        canvas.setAttribute('aria-hidden', 'true');
+        button.appendChild(canvas);
+        design._canvas = canvas;
+      } else {
+        button.textContent = design.name;
+      }
+      button.addEventListener('click', function () { selectDesign(design.id); });
+      (design.group === 'mark' ? els.markGrid : els.noteGrid).appendChild(button);
+    });
+    for (var n = 1; n <= 5; n++) {
+      var heart = document.createElement('button');
+      heart.type = 'button';
+      heart.className = 'heart-btn';
+      heart.setAttribute('aria-label', n + (n === 1 ? ' heart' : ' hearts'));
+      heart.innerHTML = HEART_SVG;
+      (function (count) {
+        heart.addEventListener('click', function () {
+          heartCount = count;
+          paintHeartButtons();
+          previewPage();
+          queueRefresh(0);
+        });
+      })(n);
+      els.heartRow.appendChild(heart);
+    }
+    loadFonts().then(paintMarkCanvases);
+  }
+
   function extractUrl(raw) {
     var trimmed = String(raw || '').trim().replace(/^['"]+|['"]+$/g, '');
     if (!trimmed) return '';
@@ -663,10 +1337,14 @@
   }
 
   function fileKey(model) {
+    if (model.mode === 'page') {
+      return ['page', model.sizeKey, model.designId, model.words, model.hearts].join('|');
+    }
     return [model.sizeKey, model.ec, model.href, model.caption].join('|');
   }
 
   function readForm() {
+    if (mode === 'page') return { ok: true, model: pageModel() };
     var parsed = parseInput(els.link.value);
     if (!parsed.ok) return parsed;
     var sizeKey = selectedSize();
@@ -803,14 +1481,18 @@
     canvas.width = Math.round(size.cssW * dpr);
     canvas.height = Math.round(size.cssH * dpr);
     if (!current) {
-      renderSticker(canvas, null, sticker);
+      renderCard(canvas, null, sticker);
+      return;
+    }
+    if (current.mode === 'page') {
+      renderPageSticker(canvas, current, sticker);
       return;
     }
     var choice;
     try {
       choice = chooseEc(current.href, qrPixelsFor(sticker));
     } catch (err) {
-      renderSticker(canvas, null, sticker);
+      renderCard(canvas, null, sticker);
       return;
     }
     renderSticker(canvas, {
@@ -827,7 +1509,9 @@
     els.printImg.src = printUrl;
     els.printImg.style.width = sticker.widthMm + 'mm';
     els.printImg.style.height = sticker.heightMm + 'mm';
-    els.printImg.alt = 'Marklife ' + sticker.name + ' sticker for ' + model.hostLabel + '. ' + model.caption;
+    els.printImg.alt = model.mode === 'page'
+      ? 'Marklife ' + sticker.name + ' sticker, ' + model.designName + (model.words ? '. ' + model.words : '')
+      : 'Marklife ' + sticker.name + ' sticker for ' + model.hostLabel + '. ' + model.caption;
     document.body.classList.add('has-print');
     setPageSize(sticker);
     return els.printImg.decode().catch(function () {});
@@ -841,20 +1525,24 @@
       if (id !== prepareId) return null;
       var px = stickerPixels(sticker);
       var card = document.createElement('canvas');
-      var qr = document.createElement('canvas');
       card.width = px.width;
       card.height = px.height;
-      renderSticker(card, model, sticker);
-      renderQrOnly(qr, model, contentBox(sticker, px.width, px.height).size);
-      return Promise.all([toPngBlob(card), toPngBlob(qr)]);
+      renderCard(card, model, sticker);
+      var jobs = [toPngBlob(card)];
+      if (model.mode !== 'page') {
+        var qr = document.createElement('canvas');
+        renderQrOnly(qr, model, contentBox(sticker, px.width, px.height).size);
+        jobs.push(toPngBlob(qr));
+      }
+      return Promise.all(jobs);
     }).then(function (blobs) {
       if (!blobs || id !== prepareId) return null;
       var next = {
         key: key,
         cardBlob: blobs[0],
-        qrBlob: blobs[1],
+        qrBlob: blobs[1] || null,
         cardName: 'marklife-' + sticker.file + '-' + model.slug + '.png',
-        qrName: 'qr-' + model.slug + '-' + sticker.file + '.png',
+        qrName: model.mode === 'page' ? '' : 'qr-' + model.slug + '-' + sticker.file + '.png',
         sticker: sticker
       };
       prepared = next;
@@ -901,7 +1589,8 @@
     }
 
     var model = read.model;
-    showMeta(model);
+    if (model.mode === 'page') showPage(model);
+    else showMeta(model);
     return loadAssets().then(function () {
       if (id !== updateId) return null;
       current = model;
@@ -1030,9 +1719,21 @@
     }
 
     buildStickerMenu();
+    buildCatalog();
     syncSize();
     paintPreview();
     setButtons(false);
+
+    els.modeQr.addEventListener('click', function () { setMode('qr'); });
+    els.modePage.addEventListener('click', function () { setMode('page'); });
+    els.words.addEventListener('input', function () {
+      var design = designById(selectedDesign);
+      if (!design.field) return;
+      drafts[design.field] = els.words.value;
+      if (mode !== 'page') return;
+      previewPage();
+      queueRefresh(80);
+    });
 
     els.form.addEventListener('submit', function (event) {
       event.preventDefault();
@@ -1042,6 +1743,7 @@
     els.print.addEventListener('click', printCard);
 
     els.link.addEventListener('input', function () {
+      if (mode === 'page') return;
       els.status.textContent = '';
       if (!els.link.value.trim()) {
         updateId += 1;
@@ -1052,6 +1754,7 @@
       queueRefresh(220);
     });
     els.link.addEventListener('paste', function () {
+      if (mode === 'page') return;
       setTimeout(function () {
         if (!els.link.value.trim()) {
           updateId += 1;
@@ -1063,12 +1766,12 @@
       }, 0);
     });
     els.caption.addEventListener('input', function () {
-      if (!els.link.value.trim()) return;
+      if (mode === 'page' || !els.link.value.trim()) return;
       buttonsForInput();
       queueRefresh(80);
     });
     els.dropTracking.addEventListener('change', function () {
-      if (!els.link.value.trim()) return;
+      if (mode === 'page' || !els.link.value.trim()) return;
       buttonsForInput();
       queueRefresh(0);
     });
@@ -1103,7 +1806,7 @@
       selectedId = els.sticker.value;
       syncSize();
       paintPreview();
-      if (!els.link.value.trim()) return;
+      if (mode !== 'page' && !els.link.value.trim()) return;
       buttonsForInput();
       queueRefresh(0);
     });
