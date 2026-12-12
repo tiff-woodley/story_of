@@ -170,26 +170,8 @@
     return fontsReady;
   }
 
-  var markImage = null;
-  var markReady = null;
-
-  function loadMark() {
-    if (!markReady) {
-      markReady = new Promise(function (resolve) {
-        var img = new Image();
-        img.onload = function () {
-          markImage = img;
-          resolve(img);
-        };
-        img.onerror = function () { resolve(null); };
-        img.src = 'brand/logo-qr.png';
-      });
-    }
-    return markReady;
-  }
-
   function loadAssets() {
-    return Promise.all([loadFonts(), loadMark()]);
+    return loadFonts();
   }
 
   function readUint32(bytes, offset) {
@@ -385,34 +367,6 @@
     fillRoundRect(ctx, x + scale * 2, y + scale * 2, 3 * scale, 3 * scale, radius * 0.45);
   }
 
-  function logoPlate(count, scale, ec) {
-    var widthShare = { H: 0.5, Q: 0.42, M: 0.34, L: 0.26 }[ec] || 0.26;
-    var aspect = (markImage && markImage.naturalWidth) ? markImage.naturalWidth / markImage.naturalHeight : 1.5;
-    var plateW = Math.round(count * scale * widthShare);
-    var plateH = Math.round(plateW / aspect);
-    if (plateW < 78 || plateH < 52) return null;
-    return { w: plateW, h: plateH };
-  }
-
-  function underLogo(col, row, count, scale, plate) {
-    if (!plate) return false;
-    var mid = count * scale / 2;
-    var cx = (col + 0.5) * scale;
-    var cy = (row + 0.5) * scale;
-    return Math.abs(cx - mid) < plate.w / 2 + scale * 0.3 && Math.abs(cy - mid) < plate.h / 2 + scale * 0.3;
-  }
-
-  function drawLogo(ctx, cx, cy, plate) {
-    ctx.fillStyle = '#ffffff';
-    fillRoundRect(ctx, cx - plate.w / 2, cy - plate.h / 2, plate.w, plate.h, Math.max(4, plate.h * 0.08));
-    if (!markImage || !markImage.naturalWidth) return;
-    var w = plate.w * 0.92;
-    var h = plate.h * 0.92;
-    ctx.imageSmoothingEnabled = true;
-    if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(markImage, cx - w / 2, cy - h / 2, w, h);
-  }
-
   function drawModules(ctx, href, ec, x, y, size) {
     var qr = QRCode.create(href, { errorCorrectionLevel: ec });
     var count = qr.modules.size;
@@ -423,7 +377,6 @@
     var originY = y + Math.floor((size - drawn) / 2);
     var gridX = originX + QUIET * scale;
     var gridY = originY + QUIET * scale;
-    var plate = logoPlate(count, scale, ec);
     var thin = scale >= 3;
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(x, y, size, size);
@@ -440,15 +393,11 @@
       for (var col = 0; col < count; col++) {
         if (!qr.modules.get(row, col)) continue;
         if (thin && inFinder(row, col, count)) continue;
-        if (underLogo(col, row, count, scale, plate)) continue;
         var cellX = gridX + col * scale + inset;
         var cellY = gridY + row * scale + inset;
         if (radius) fillRoundRect(ctx, cellX, cellY, dot, dot, radius);
         else ctx.fillRect(cellX, cellY, dot, dot);
       }
-    }
-    if (plate) {
-      drawLogo(ctx, gridX + count * scale / 2, gridY + count * scale / 2, plate);
     }
   }
 
