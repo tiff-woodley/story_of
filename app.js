@@ -53,8 +53,6 @@
     caption: document.getElementById('caption'),
     captionHelp: document.getElementById('caption-help'),
     download: document.getElementById('download'),
-    qrOnly: document.getElementById('qr-only'),
-    print: document.getElementById('print'),
     warn: document.getElementById('warn'),
     status: document.getElementById('status'),
     sticker: document.getElementById('sticker'),
@@ -62,7 +60,6 @@
     sheet: document.getElementById('sheet'),
     sheetHint: document.getElementById('sheet-hint'),
     sizeNote: document.getElementById('size-note'),
-    printImg: document.getElementById('print-img'),
     modeQr: document.getElementById('mode-qr'),
     modePage: document.getElementById('mode-page'),
     qrFields: document.getElementById('qr-fields'),
@@ -96,7 +93,6 @@
   var updateId = 0;
   var inputTimer = 0;
   var resizeTimer = 0;
-  var printUrl = null;
   var inflight = null;
   var inflightKey = '';
   var fontsReady = null;
@@ -137,24 +133,10 @@
     }
     els.face.setAttribute('aria-label', faceName);
     els.sizeNote.textContent = sticker.name + ' sticker, at actual size for a Marklife printer.';
-    setPageSize(sticker);
-  }
-
-  function setPageSize(sticker) {
-    var node = document.getElementById('page-size');
-    if (!node) {
-      node = document.createElement('style');
-      node.id = 'page-size';
-      document.head.appendChild(node);
-    }
-    node.textContent = '@page { size: ' + sticker.widthMm + 'mm ' + sticker.heightMm + 'mm; margin: 0; }';
   }
 
   function setButtons(enabled) {
     els.download.disabled = !enabled;
-    els.print.disabled = !enabled;
-    els.qrOnly.hidden = mode === 'page';
-    els.qrOnly.disabled = mode === 'page' || !enabled;
   }
 
   function loadFonts() {
@@ -515,13 +497,6 @@
       return;
     }
     ctx.fillText(line, centerX, box.captionY + box.captionH / 2);
-  }
-
-  function renderQrOnly(canvas, model, width) {
-    canvas.width = width;
-    canvas.height = width;
-    var ctx = canvas.getContext('2d');
-    drawModules(ctx, model.href, model.ec, 0, 0, width);
   }
 
   var DESIGNS = [
@@ -1555,7 +1530,6 @@
     els.qrFields.hidden = page;
     els.pageFields.hidden = !page;
     els.link.required = !page;
-    els.qrOnly.hidden = page;
     syncSize();
     if (page) {
       syncPageFields();
@@ -1977,20 +1951,11 @@
     return 'Couldn’t build a code for that link. Try a shorter one.';
   }
 
-  function clearPrintImage() {
-    if (printUrl) URL.revokeObjectURL(printUrl);
-    printUrl = null;
-    els.printImg.removeAttribute('src');
-    els.printImg.alt = '';
-    document.body.classList.remove('has-print');
-  }
-
   function clearFile() {
     prepareId += 1;
     prepared = null;
     current = null;
     inflight = null;
-    clearPrintImage();
     setButtons(false);
   }
 
@@ -2090,20 +2055,6 @@
     }, sticker);
   }
 
-  function setPrintImage(blob, sticker, model) {
-    if (printUrl) URL.revokeObjectURL(printUrl);
-    printUrl = URL.createObjectURL(blob);
-    els.printImg.src = printUrl;
-    els.printImg.style.width = sticker.widthMm + 'mm';
-    els.printImg.style.height = sticker.heightMm + 'mm';
-    els.printImg.alt = model.mode === 'page'
-      ? 'Marklife ' + sticker.name + ' sticker, ' + model.designName + (model.words ? '. ' + model.words : '')
-      : 'Marklife ' + sticker.name + ' sticker for ' + model.hostLabel + '. ' + model.caption;
-    document.body.classList.add('has-print');
-    setPageSize(sticker);
-    return els.printImg.decode().catch(function () {});
-  }
-
   function build(model) {
     var id = ++prepareId;
     var key = fileKey(model);
@@ -2115,27 +2066,17 @@
       card.width = px.width;
       card.height = px.height;
       renderCard(card, model, sticker);
-      var jobs = [toPngBlob(card)];
-      if (model.mode !== 'page') {
-        var qr = document.createElement('canvas');
-        renderQrOnly(qr, model, contentBox(sticker, px.width, px.height).size);
-        jobs.push(toPngBlob(qr));
-      }
-      return Promise.all(jobs);
-    }).then(function (blobs) {
-      if (!blobs || id !== prepareId) return null;
+      return toPngBlob(card);
+    }).then(function (blob) {
+      if (!blob || id !== prepareId) return null;
       var next = {
         key: key,
-        cardBlob: blobs[0],
-        qrBlob: blobs[1] || null,
+        cardBlob: blob,
         cardName: 'marklife-' + sticker.file + '-' + model.slug + '.png',
-        qrName: model.mode === 'page' ? '' : 'qr-' + model.slug + '-' + sticker.file + '.png',
         sticker: sticker
       };
       prepared = next;
-      return setPrintImage(blobs[0], sticker, model).then(function () {
-        return id === prepareId ? next : null;
-      });
+      return next;
     });
   }
 
@@ -2265,34 +2206,6 @@
     });
   }
 
-  function downloadQr() {
-    var quick = readyFile();
-    if (quick) {
-      saveBlob(quick.qrBlob, quick.qrName);
-      els.status.textContent = 'Downloaded ' + quick.qrName + '.';
-      return;
-    }
-    clearTimeout(inputTimer);
-    ensureFile().then(function (file) {
-      if (!file) return;
-      saveBlob(file.qrBlob, file.qrName);
-      els.status.textContent = 'Downloaded ' + file.qrName + '.';
-    });
-  }
-
-  function printCard() {
-    var quick = readyFile();
-    if (quick) {
-      window.print();
-      return;
-    }
-    clearTimeout(inputTimer);
-    ensureFile().then(function (file) {
-      if (!file) return;
-      window.print();
-    });
-  }
-
   function queueRefresh(delay) {
     clearTimeout(inputTimer);
     inputTimer = setTimeout(refresh, delay);
@@ -2367,8 +2280,6 @@
       event.preventDefault();
       downloadCard();
     });
-    els.qrOnly.addEventListener('click', downloadQr);
-    els.print.addEventListener('click', printCard);
 
     els.link.addEventListener('input', function () {
       if (mode === 'page') return;

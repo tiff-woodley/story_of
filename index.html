@@ -11,13 +11,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Crimson+Text:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
-  <div class="print-root" id="print-root" aria-hidden="true">
-    <img id="print-img" alt="">
-  </div>
-
   <a class="skip" href="#maker">Skip to the form</a>
 
   <main class="app">
@@ -114,8 +110,6 @@
 
           <div class="actions">
             <button class="btn btn-primary" id="download" type="submit" disabled>Download sticker</button>
-            <button class="btn" id="qr-only" type="button" disabled title="Square image of the code, without the caption">QR image only</button>
-            <button class="btn" id="print" type="button" disabled>Print</button>
           </div>
           <p class="warn" id="warn" hidden></p>
           <p class="status" id="status" aria-live="polite"></p>
@@ -140,6 +134,6 @@
   <script src="vendor/qrcode.min.js"></script>
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="emoji.js?v=1"></script>
-  <script src="app.js?v=20"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

@@ -563,8 +563,6 @@ header { margin-bottom: 26px; }
   max-width: 36rem;
 }
 
-.print-root { display: none; }
-
 @media (max-width: 880px) {
   .layout { grid-template-columns: 1fr; gap: 32px; }
   .preview {
@@ -582,19 +580,3 @@ header { margin-bottom: 26px; }
   .btn:active:not(:disabled) { transform: none; }
 }
 
-@page { margin: 0; }
-
-@media print {
-  body { border-top: 0; background: white; }
-  body.has-print .app,
-  body.has-print .skip { display: none !important; }
-  body.has-print .print-root {
-    display: flex;
-    justify-content: center;
-  }
-  body.has-print .print-root img {
-    height: auto;
-    print-color-adjust: exact;
-    -webkit-print-color-adjust: exact;
-  }
-}
